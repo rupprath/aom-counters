@@ -4,6 +4,13 @@
 **Date:** 2026-05-20
 **Owner:** (you)
 
+> This is the original requirements document for version 1.0. Version 1.1 went
+> beyond it in a few places: light and dark themes, an adjustable UI size, a
+> remembered window position, mirror matches, and a counter rule that never
+> recommends the kind of unit the enemy unit is built to kill. The data layer
+> as it is today is described in [README.md](README.md) in this folder; where
+> the two disagree, that file is the current one.
+
 ---
 
 ## 1. Purpose
@@ -141,7 +148,7 @@ The accuracy of the counter dataset is the core value of this app. The defaults 
   - `user-settings.json` - local, read-write, the user's per-enemy-god pins and last-used selections.
 - DR-10: Both files carry a `schemaVersion` field so future format changes can be migrated safely.
 - DR-11: `counter-data.json` carries a `gamePatch` field identifying which balance patch the data reflects.
-- DR-11a: Balance-patch updates to the dataset are delivered **bundled in the app via winget updates**. There is no separate data download or in-app update mechanism. A counter data change requires publishing a new app version. This couples data fixes to app releases, which is an accepted tradeoff at this scale and keeps the app fully offline.
+- DR-11a: Balance-patch updates to the dataset are delivered **bundled in the app via winget updates**. There is no separate data download. A counter data change requires publishing a new app version. This couples data fixes to app releases, which is an accepted tradeoff at this scale and keeps the app fully offline. The app does check GitHub once per launch for a newer release and tells the user (a dot on Setup's About button, a chip in the strip bar, a card on the About screen); its **Update now** button hands off to `winget upgrade`. The app itself never downloads or installs anything.
 
 ### 7.2 Data model
 
@@ -158,7 +165,7 @@ The accuracy of the counter dataset is the core value of this app. The defaults 
 ### 7.3 Myth units in the counter model
 
 - DR-20: **Enemy myth units are treated as one group, not individual threats.** All myth units the opponent's major god could field resolve to a single counter: the player's hero. The app does not store or display a per-myth-unit counter.
-- DR-21: The set of an opponent's possible myth units is computed from the data, not hand-listed per god: it is the union of `minorGods[m].mythUnits` for every minor god `m` in `godMinorChoices[opponentGod]` across all three Ages.
+- DR-21: The set of an opponent's possible myth units is computed from the data, not hand-listed per god: it is the union of `minorGods[m].mythUnits` for every minor god `m` in `godMinorChoices[opponentGod]` across all three Ages. Since 1.1 it also includes the myth units that do not depend on a minor god: `godMythUnits[opponentGod]` (one god trains them at a building, e.g. Demeter's Harpy) and `pantheonMythUnits[pantheon]` (every god of the pantheon trains them, e.g. the naval myth units at the Dock). These are listed last and shown as "via" their building.
 - DR-22: The recommended counter for the myth group is always the player's `hero` from their pantheon `roster`, via `counterPlan.myth`. No minor-god annotation is needed on the counter side, since the hero is universal.
 - DR-23: The individual possible myth units are still available in the data (each tagged `isMyth` and "possible") so the expanded view can list them by name and image under the single "Myth units" heading.
 
@@ -217,7 +224,7 @@ The app uses Age of Mythology: Retold imagery under Microsoft's Game Content Usa
 
 ## Appendix A: Verified Major God Roster
 
-Current as of game update 19.10195 (Obsidian Mirror, April 2026). 23 major gods across 7 pantheons. Each entry was cross-checked against at least two sources, including the official Age of Empires site and the Age of Empires Fandom wiki.
+Verified at game update 19.10195 (Obsidian Mirror, April 2026) and re-checked at 19.18883 (December 2026): no major god was added or removed in between. 23 major gods across 7 pantheons. Each entry was cross-checked against at least two sources, including the official Age of Empires site and the Age of Empires Fandom wiki.
 
 | Pantheon | Major Gods |
 |----------|------------|

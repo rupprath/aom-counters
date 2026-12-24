@@ -1,7 +1,7 @@
 /**
  * Collapsed footprint (FR-17) — the smallest state: a single small pip the
- * user can tuck into a corner. Clicking it expands back to the default strip.
- * The pip doubles as the window's drag handle.
+ * user can tuck into a corner. Clicking a face expands back to the default
+ * strip; the rim around the faces is the window's drag handle.
  */
 
 import { GodImage } from '../components/imageSlots';
@@ -14,28 +14,31 @@ interface CollapsedViewProps {
 
 export function CollapsedView({ matchup, onExpand }: CollapsedViewProps) {
   const { player, opponent } = matchup;
+  const label = `${player.name} against ${opponent.name}. Click to open the strip.`;
   return (
     <div className="app-collapsed">
       <div
         className="pip"
         data-tauri-drag-region
         onClick={onExpand}
-        title={`${player.name} vs ${opponent.name} — click to expand`}
+        title={label}
+        aria-label={label}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') onExpand();
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onExpand();
+          }
         }}
       >
-        <div className="gods">
-          <div className="pip-portrait p1">
-            <GodImage god={player} silhouetteSize={12} />
-          </div>
-          <div className="pip-portrait p2">
-            <GodImage god={opponent} silhouetteSize={12} />
-          </div>
-          <div className="pip-vs">VS</div>
+        <div className="pip-portrait p1">
+          <GodImage god={player} silhouetteSize={14} />
         </div>
+        <div className="pip-portrait p2">
+          <GodImage god={opponent} silhouetteSize={14} />
+        </div>
+        <div className="pip-vs">vs</div>
       </div>
     </div>
   );

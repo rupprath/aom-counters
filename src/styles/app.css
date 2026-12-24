@@ -1,263 +1,1164 @@
-/* App-shell layout on top of the design tokens in design.css.
-   The OS window is borderless and transparent (Tauri: decorations:false,
-   transparent:true), so the `.win` / `.strip` / `.pip` panels are the only
-   visible chrome — their rounded corners read as the window's corners. */
+/* ---------------------------------------------------------------------------
+   AoM Counters — screen layouts, on top of the tokens in design.css.
 
-html,
-body {
-  height: 100%;
-  width: 100%;
-}
-body {
-  margin: 0;
-  background: transparent;
-  overflow: hidden;
-}
+   All sizes are CSS pixels at 100%. The four window footprints at that size:
+     setup and its sub-screens  400 x 660
+     collapsed pip               84 x 84
+     default strip              940 x 262
+     expanded strip            1300 x 262
+   The size setting scales the window and its content together, so these
+   numbers never change. A window that cannot fit its monitor is made smaller
+   and its content scrolls.
+   --------------------------------------------------------------------------*/
 
 #root {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   display: flex;
 }
 
-/* The window-mode panels fill the OS window. */
-#root > .win,
-#root > .strip {
+/* The app's one frame. In the installed app it fills the OS window. */
+.app-frame {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.app-frame > .win,
+.app-frame > .strip,
+.app-frame > .app-collapsed {
+  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
-/* Collapsed mode centres the pip in its small square window. */
-.app-collapsed {
-  width: 100vw;
-  height: 100vh;
+/* Plain-browser preview: the frame stands in for the OS window, sized and
+   zoomed by src/lib/preview.ts, on a backdrop standing in for the game. */
+html[data-host='browser'] body {
+  overflow: auto;
+  background: var(--preview-backdrop);
+}
+html[data-host='browser'] #root {
+  min-height: 100%;
+  height: auto;
+  padding: 24px;
+}
+html[data-host='browser'] .app-frame {
+  flex: none;
+  margin: auto;
+}
+
+/* ===========================================================================
+   Strip — the in-game overlay
+   ======================================================================== */
+
+.strip {
+  /* Widths the two tracks share, so their columns stay lined up and they
+     scroll by the same amount. --myth-count is set by StripView. */
+  --myth-block-w: 88px;
+  --hero-min: 150px;
+
   display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Placeholder fill for regions whose real content arrives in a later step. */
-.shell-placeholder {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--text-faint);
-}
-
-/* Drag regions: the Tauri webview turns elements tagged with
-   data-tauri-drag-region into OS window-move handles. Keep the cursor honest. */
-[data-tauri-drag-region] {
-  cursor: default;
-}
-
-/* Real-image layer inside any image slot. Positioned so it sits above the
-   slot's placeholder texture (::before) and below the category edge stripe. */
-.slot-img {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  border-radius: inherit;
-}
-.img .edge {
-  z-index: 2;
-}
-
-/* Clip portrait images to their circular slots — these small slots lack the
-   overflow rule the larger .god-portrait already carries. */
-.gp,
-.pip-portrait,
-.vs-portrait {
+  flex-direction: column;
   overflow: hidden;
-}
-
-/* The setup picker's slot/cell buttons must inherit the UI font (a <button>
-   otherwise resets to the platform font). */
-button.vs-slot,
-button.god-cell {
-  font: inherit;
-}
-
-/* Disabled title-bar buttons — e.g. the reorder arrows at a list's ends. */
-.win-btn:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-.win-btn:disabled:hover {
-  background: transparent;
-  color: var(--text-dim);
-}
-
-.btn.ghost:disabled {
-  color: var(--text-faint);
-  cursor: default;
-}
-.btn.ghost:disabled:hover {
-  background: transparent;
-  color: var(--text-faint);
-}
-
-/* ---- Setup-time sub-screens (Customize, About) -------------------------- */
-
-/* The quiet, non-intrusive entry to the threat customizer (FR-24). */
-.customize-bar {
-  display: flex;
-  flex: 0 0 auto;
-  padding: 6px 8px;
-  border-top: 1px solid var(--line-soft);
   background: var(--bg-0);
+  border: 1px solid var(--window-line);
+  border-radius: 10px;
+  color: var(--text);
+}
+.strip.expanded {
+  /* Every myth column, plus the fold button and its margin. */
+  --myth-block-w: calc(var(--myth-count, 6) * 68px + 28px);
 }
 
-/* Footer shared by the setup screen and its sub-screens. */
-.sub-footer {
+/* ---- Bar ---------------------------------------------------------------- */
+
+.strip-bar {
+  height: 30px;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 0 auto;
-  padding: 10px;
-  border-top: 1px solid var(--line-soft);
-  background: var(--bg-1);
+  padding: 0 6px 0 10px;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--line-soft);
+  user-select: none;
 }
 
-/* Sub-screen header: portrait + titled label. */
-.sub-header {
+/* The matchup: you -> them. Its parts are not targets, so the whole bar
+   between the buttons drags the window. */
+.vs-mini {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vs-mini > * {
+  pointer-events: none;
+}
+.vs-mini .gp {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 1.5px solid var(--line);
+}
+.vs-mini .gp.p1 {
+  border-color: var(--select);
+}
+.vs-mini .gp.p2 {
+  border-color: var(--threat);
+}
+.vs-mini .glyph {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vs-mini .arrow {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* The patch the data is for. First to give way when the bar is short of room. */
+.strip-bar .meta {
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strip-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* "New match" — the one labelled action in the bar. */
+.new-match-btn,
+.update-chip {
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.new-match-btn {
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--select-line);
+  background: var(--select-bg);
+  color: var(--text);
+}
+.new-match-btn:hover {
+  border-color: var(--select);
+}
+.new-match-btn .icon {
+  color: var(--select);
+}
+
+/* A newer release is out: a quiet chip that opens About at its update card. */
+.update-chip {
+  padding: 0 9px 0 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
+}
+.update-chip:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  color: var(--text);
+}
+.update-chip .dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--counter);
+}
+
+/* ---- Body: two rows ------------------------------------------------------ */
+
+.strip-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  /* minmax(0, ...) both ways: a row is never taller or wider than its share,
+     however much is in it — its track scrolls instead. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.strip-row {
+  display: flex;
+  min-height: 0;
+}
+.strip-row.enemy {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.row-label {
+  width: 116px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 12px 0 14px;
+  background: var(--label-bg);
+  border-right: 1px solid var(--line-soft);
+  user-select: none;
+}
+.row-label .kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+.row-label .head {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.row-label.enemy {
+  color: var(--threat);
+}
+.row-label.counter {
+  color: var(--counter);
+}
+
+/* A row's columns. The two tracks scroll together (StripView keeps them in
+   step); only the lower one shows a scrollbar, so the upper row keeps its
+   full height for two-line names. */
+.row-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.row-track::-webkit-scrollbar {
+  height: 6px;
+}
+.row-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+.row-track::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 3px;
+}
+.row-track::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+.strip-row.enemy .row-track::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---- Unit column --------------------------------------------------------- */
+
+.col {
+  width: 72px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 3px 0;
+}
+.col + .col {
+  border-left: 1px solid var(--line-soft);
+}
+.col.pair-hover {
+  background: var(--pair-hover);
+}
+.col .name {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text);
+}
+/* A name that would run to three lines is set a little smaller (see fitName
+   in src/lib/hyphenate.ts): the row has the height for two. */
+.col .name.tight {
+  font-size: 11px;
+}
+.col .cat {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+/* A rule between the core units and the myth units. */
+.myth-divider {
+  flex: none;
+  width: 0;
+  margin: 8px;
+  border-left: 1px dashed var(--line-strong);
+}
+
+/* ---- Myth units, listed (expanded) --------------------------------------- */
+
+.col.myth-col {
+  width: 68px;
+}
+.col.myth-col .tile {
+  width: 40px;
+  height: 40px;
+}
+.col.myth-col .name {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.col.myth-col .name.tight {
+  font-size: 10.5px;
+}
+.col .via {
+  max-width: 100%;
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+.myth-fold {
+  width: 22px;
+  flex: none;
+  align-self: stretch;
+  margin: 8px 0 8px 6px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--c-myth);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-myth);
+  cursor: pointer;
+}
+.myth-fold:hover {
+  background: var(--pair-hover);
+}
+.myth-fold:focus-visible {
+  outline-offset: 0;
+}
+
+/* ---- Myth units, summarised (default) ------------------------------------ */
+
+.col.myth-summary {
+  width: 88px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.col.myth-summary.pair-hover {
+  background: var(--pair-hover);
+}
+.col.myth-summary:focus-visible {
+  outline-offset: -2px;
+}
+.myth-summary .stack {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 48px;
+  flex: none;
+}
+.myth-summary .stack .t {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--bg-2);
+  border: 1px dashed var(--c-myth);
+}
+.myth-summary .stack .t3 {
+  left: 0;
+  top: 7px;
+  transform: rotate(-5deg);
+  opacity: 0.6;
+}
+.myth-summary .stack .t2 {
+  left: 8px;
+  top: 4px;
+  transform: rotate(2deg);
+  opacity: 0.85;
+}
+.myth-summary .stack .t1 {
+  left: 16px;
+  top: 0;
+  z-index: 2;
+  background: var(--tile-bg);
+}
+.myth-summary .stack .t1 .slot-silhouette {
+  color: var(--tile-ink);
+  opacity: 1;
+}
+.myth-summary .stack .badge {
+  position: absolute;
+  z-index: 3;
+  top: -5px;
+  right: -8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+}
+.myth-summary .via {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.myth-summary .chev {
+  display: flex;
+  color: var(--c-myth);
+}
+
+/* ---- The hero that answers every myth unit ------------------------------- */
+
+.hero-zone {
+  /* At least as wide as the myth block above it, so the tracks match. */
+  flex: 1 0 max(var(--hero-min), calc(var(--myth-block-w) + 8px));
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 0 0 auto;
-  padding: 12px;
+  padding: 0 10px;
+  background: var(--hero-bg);
+}
+.hero-zone.hov {
+  background: var(--hero-bg-hover);
+}
+.hero-zone .tile {
+  width: 44px;
+  height: 44px;
+}
+.hero-zone .body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hero-zone .name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+}
+.hero-zone .sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  color: var(--c-hero);
+}
+
+/* Closes the upper track at the same width as the hero zone's minimum. */
+.row-end {
+  flex: none;
+  width: max(8px, calc(var(--hero-min) - var(--myth-block-w)));
+}
+.strip-row.counter .row-end {
+  width: 8px;
+}
+
+/* ===========================================================================
+   Setup — the god picker
+   ======================================================================== */
+
+.setup-intro {
+  flex: none;
+  padding: 12px 14px;
+  background: var(--select-bg);
+  border-bottom: 1px solid var(--line-soft);
+}
+.setup-intro-eyebrow {
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--select);
+}
+.setup-intro-msg {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.setup-intro-msg b {
+  font-weight: 700;
+}
+.setup-intro-steps {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.setup-intro-steps .step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.setup-intro-steps .step .n {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-0);
+  font-size: 10.5px;
+  letter-spacing: 0;
+}
+.setup-intro-steps .step.active {
+  color: var(--text);
+}
+.setup-intro-steps .step.active .n {
+  border-color: var(--select);
+  background: var(--select);
+  color: var(--bg-0);
+}
+.setup-intro-steps .step.done .n {
+  border-color: var(--counter);
+  color: var(--counter);
+}
+.setup-intro-steps .step-sep {
+  flex: 0 0 18px;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+/* ---- You vs opponent ----------------------------------------------------- */
+
+.vs-strip {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 12px 14px;
   background: var(--bg-1);
   border-bottom: 1px solid var(--line-soft);
 }
-.sub-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.vs-slot {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  text-align: left;
+  background: var(--bg-0);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--line-strong);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.vs-slot.player {
+  border-left-color: var(--select);
+}
+.vs-slot.opponent {
+  border-left-color: var(--threat);
+}
+/* The slot the next pick will fill. */
+.vs-slot.ring {
+  box-shadow: 0 0 0 2px var(--select);
+}
+.vs-slot:focus-visible {
+  outline-offset: 3px;
+}
+.vs-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vs-label {
+  font-size: 10px;
+  letter-spacing: 0.1em;
   color: var(--text-faint);
 }
-.sub-title {
-  font-size: 14px;
+.vs-name {
+  font-size: 14.5px;
   font-weight: 600;
+  line-height: 1.15;
   color: var(--text);
-  margin-top: 2px;
 }
-.sub-hint {
+.vs-slot.empty .vs-name {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.vs-sep {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+}
+
+/* ---- The gods, by pantheon ----------------------------------------------- */
+
+.pantheon-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+}
+.pantheon-hd .rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line-soft);
+}
+.god-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 12px 10px;
+}
+.god-cell {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 4px 7px;
+  background: var(--bg-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.god-cell:hover {
+  background: var(--bg-2);
+  border-color: var(--line);
+}
+.god-cell.selected {
+  background: var(--select-bg);
+  border-color: var(--select);
+}
+.god-cell:focus-visible {
+  outline-offset: 1px;
+}
+.god-name {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text);
+}
+.god-check {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: flex;
+  color: var(--select);
+}
+/* Marks the god the other slot holds: "You" or "Them". */
+.god-tag {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--bg-0);
+  border: 1px solid var(--select-line);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--select);
+}
+.god-tag.opponent {
+  border-color: color-mix(in srgb, var(--threat) 45%, var(--bg-0));
+  color: var(--threat);
+}
+
+/* ---- Bars at the foot of the setup-size screens --------------------------- */
+
+/* The quiet entry to the threat customizer (FR-24). */
+.customize-bar {
+  flex: none;
+  display: flex;
+  padding: 4px 8px;
+  background: var(--bg-0);
+  border-top: 1px solid var(--line-soft);
+}
+.customize-bar .btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-1);
+  border-top: 1px solid var(--line-soft);
+}
+.spacer {
+  flex: 1;
+}
+
+/* A dot on the About button when a newer release is out. */
+.update-badge {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--counter);
+}
+
+/* ===========================================================================
+   Settings
+   ======================================================================== */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px;
+}
+.settings-section {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex: 0 0 auto;
-  padding: 10px 12px;
-  font-size: 11.5px;
-  line-height: 1.45;
+}
+.settings-head {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+}
+.settings-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
   color: var(--text-dim);
 }
 
-/* Reorder arrows in a customizer row. */
-.reorder {
+/* ---- Theme --------------------------------------------------------------- */
+
+.theme-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.theme-card {
+  position: relative;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  text-align: left;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.theme-card:hover {
+  border-color: var(--line-strong);
+}
+.theme-card.on {
+  /* 1px less padding for the 1px more border: nothing moves. */
+  padding: 7px;
+  background: var(--select-bg);
+  border: 2px solid var(--select);
+}
+.theme-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+}
+/* The tick of the chosen theme, on the corner of its swatch. */
+.theme-check {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--select);
+  color: var(--bg-0);
+}
+
+.swatch {
+  height: 40px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 5px;
+  border: 1px solid var(--swatch-light-line);
+}
+.swatch.dark {
+  border-color: var(--swatch-dark-line);
+}
+.swatch-half {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 6px;
+}
+.swatch-bar {
+  height: 8px;
+}
+.swatch-tiles {
+  display: flex;
+  gap: 4px;
+  padding: 0 6px;
+}
+.swatch-tiles i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+.swatch-half.light {
+  background: var(--swatch-light-bg);
+}
+.swatch-half.light .swatch-bar {
+  background: var(--swatch-light-bar);
+}
+.swatch-half.light i {
+  background: var(--swatch-light-tile);
+}
+.swatch-half.dark {
+  background: var(--swatch-dark-bg);
+}
+.swatch-half.dark .swatch-bar {
+  background: var(--swatch-dark-bar);
+}
+.swatch-half.dark i {
+  background: var(--swatch-dark-tile);
+}
+
+/* ---- Size ---------------------------------------------------------------- */
+
+.size-auto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  text-align: left;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.size-auto:hover {
+  border-color: var(--line-strong);
+}
+.size-auto.on {
+  padding: 8px 10px;
+  background: var(--select-bg);
+  border: 2px solid var(--select);
+}
+.size-auto .radio {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--bg-0);
+}
+.size-auto.on .radio {
+  border-color: var(--select);
+}
+.size-auto.on .radio::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--select);
+}
+.size-auto-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
+.size-auto-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+}
+.size-auto-sub {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
 
-/* ---- About screen ------------------------------------------------------- */
+.size-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.size-step {
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.size-step:hover {
+  border-color: var(--line-strong);
+}
+.size-step.on {
+  background: var(--select-bg);
+  border: 2px solid var(--select);
+  color: var(--text);
+}
+
+/* Three real strip cells, at whatever size is in effect. */
+.size-preview {
+  display: flex;
+  justify-content: center;
+  padding: 12px 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+.size-preview .col {
+  padding-top: 0;
+}
+
+/* ===========================================================================
+   Customize — the threat-order editor
+   ======================================================================== */
+
+.sub-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--line-soft);
+}
+.sub-heading {
+  min-width: 0;
+}
+.sub-eyebrow {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+}
+.sub-title {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+}
+.sub-hint {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 14px 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--line-soft);
+}
+.sub-hint .btn {
+  margin-left: -12px;
+}
+
+.unit-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.unit-row:first-child {
+  border-top: 0;
+}
+.unit-row:hover {
+  background: var(--bg-1);
+}
+.unit-row .tile {
+  width: 36px;
+  height: 36px;
+}
+.unit-meta {
+  min-width: 0;
+}
+.unit-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unit-sub {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+.reorder {
+  display: flex;
+  gap: 4px;
+}
+.reorder .win-btn {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+}
+
+/* ===========================================================================
+   About
+   ======================================================================== */
 
 .about {
-  padding: 16px 14px 6px;
+  padding: 16px 16px 8px;
 }
 .about-mark {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--text);
 }
 .about-ver {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-faint);
-  margin-top: 2px;
-  margin-bottom: 10px;
+  margin: 2px 0 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
 }
 .about h3 {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-faint);
   margin: 18px 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
 }
 .about p {
-  font-size: 12px;
+  margin: 0 0 8px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--text-2);
-  margin: 0 0 8px;
 }
 .about p.gcur {
-  font-size: 11.5px;
+  padding: 10px;
+  font-size: 12.5px;
   color: var(--text-dim);
   background: var(--bg-1);
   border: 1px solid var(--line-soft);
-  border-radius: var(--r-md);
-  padding: 10px;
+  border-radius: 8px;
 }
 .about-link {
   display: inline-flex;
   align-items: center;
-  background: none;
-  border: 0;
-  padding: 0;
   margin-top: 2px;
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--select);
-  cursor: pointer;
   text-align: left;
+  cursor: pointer;
 }
 .about-link:hover {
   text-decoration: underline;
 }
 
-/* Update-available notice on the About screen. Distribution is via winget;
-   this card only notifies and hands off — it never installs anything. */
+/* A newer release is out. Updates come through winget; this card only tells
+   the user and hands off — the app never installs anything itself. */
 .about-update {
   margin-bottom: 12px;
   padding: 10px;
   background: var(--bg-1);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 .about-update-hd {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
 }
 .about-update-dot {
   width: 7px;
   height: 7px;
+  flex: none;
   border-radius: 50%;
   background: var(--counter);
-  flex: 0 0 auto;
 }
-.about-update-msg {
-  font-size: 11.5px;
+.about .about-update-msg {
+  margin: 6px 0 0;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-dim);
-  margin: 6px 0 0;
 }
 .about-update-msg code {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .about-update-actions {
@@ -266,13 +1167,58 @@ button.god-cell {
   margin-top: 8px;
 }
 
-/* Small dot on the About button when an update is waiting. */
-.update-badge {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
+/* ===========================================================================
+   Collapsed — the pip
+   ======================================================================== */
+
+.app-collapsed {
+  display: grid;
+  place-items: center;
+}
+/* The rim is the window's drag handle; the two faces open the strip. */
+.pip {
+  position: relative;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
-  background: var(--counter);
-  vertical-align: middle;
+  background: var(--bg-0);
+  border: 1px solid var(--window-line);
+}
+.pip:hover {
+  border-color: var(--line-strong);
+}
+.pip-portrait {
+  position: absolute;
+  top: 12px;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 2px solid var(--line);
+  cursor: pointer;
+}
+.pip-portrait.p1 {
+  left: 8px;
+  border-color: var(--select);
+}
+.pip-portrait.p2 {
+  right: 8px;
+  border-color: var(--threat);
+}
+.pip-vs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1;
+  text-align: center;
+  color: var(--text-faint);
+  pointer-events: none;
 }

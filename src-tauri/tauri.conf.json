@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "AoM Counters",
   "mainBinaryName": "aom-counters",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.aom-counters.app",
   "build": {
     "frontendDist": "../dist",
@@ -15,8 +15,8 @@
       {
         "label": "main",
         "title": "AoM Counters",
-        "width": 360,
-        "height": 600,
+        "width": 400,
+        "height": 660,
         "minWidth": 56,
         "minHeight": 56,
         "resizable": false,
@@ -26,7 +26,8 @@
         "transparent": true,
         "shadow": false,
         "alwaysOnTop": true,
-        "center": true
+        "center": true,
+        "visible": false
       }
     ],
     "security": {

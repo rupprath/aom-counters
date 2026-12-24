@@ -1,33 +1,47 @@
 /**
- * Setup screen — the pre-match god picker (360x600), built to the design
- * handoff "Setup · first launch" spec.
+ * Setup screen — the pre-match god picker (400x660 at 100%).
  *
  * Flow: click a vs-slot to make it active, click a god to fill it. Picking
- * the player auto-advances to the opponent slot. A god already chosen for the
- * other slot is dimmed and disabled. Once both are set the footer confirms.
+ * the player auto-advances to the opponent slot. The same god may fill both
+ * slots — mirror matches happen — so nothing is ever disabled; the cell held
+ * by the other slot just carries a small tag saying whose it is. Once both
+ * are set the footer confirms.
  *
  * Selection is held as a local draft, seeded from the current matchup. Only
  * "Start matchup" commits it; Cancel / close discard the draft and leave the
- * current matchup untouched (per the handoff).
+ * current matchup untouched.
  *
- * The setup screen is also the hub for the two setup-time sub-screens: the
- * per-opponent threat customizer (FR-21) and the About screen. They render in
- * place of the picker, so the picker's draft survives the round trip.
+ * The setup screen is also the hub for the setup-time sub-screens: Settings
+ * (theme and size), the per-opponent threat customizer (FR-21), and About.
+ * They render in place of the picker, so the picker's draft survives the
+ * round trip.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { GodPortrait } from '../components/GodPortrait';
 import { pantheonList } from '../data/catalog';
 import { counterData } from '../data/counterData';
-import type { GodId, UnitId } from '../data/schema';
-import { checkForUpdate } from '../lib/updateCheck';
+import type { GodId, SizeSetting, ThemeSetting, UnitId } from '../data/schema';
+import { softHyphenate } from '../lib/hyphenate';
+import type { WindowInfo } from '../lib/tauri';
 import type { UpdateInfo } from '../lib/updateCheck';
+import { Icon } from '../shell/icons';
 import { WinTitlebar } from '../shell/WinTitlebar';
 import { AboutView } from './AboutView';
 import { CustomizeView } from './CustomizeView';
+import { SettingsView } from './SettingsView';
 
 type Slot = 'player' | 'opponent';
-type SubScreen = 'customize' | 'about' | null;
+type SubScreen = 'settings' | 'customize' | 'about' | null;
+
+/**
+ * Room for a god's name, in em of its own font size (see `.god-name` and
+ * `.vs-name` in app.css): a grid cell is 76px inside at 12.5px once the
+ * list's scrollbar is showing, a vs-slot leaves 100px at 14.5px. Only the
+ * longest names need a break.
+ */
+const CELL_NAME_FIT = 76 / 12.5;
+const SLOT_NAME_FIT = 100 / 14.5;
 
 interface SetupViewProps {
   firstLaunch: boolean;
@@ -40,6 +54,14 @@ interface SetupViewProps {
   onClose: () => void;
   /** Save (order) or clear (null) the pins for an opponent god. */
   onPinsChange: (opponentGodId: GodId, order: UnitId[] | null) => void;
+  /** The look, for the Settings sub-screen. Changes apply immediately. */
+  theme: ThemeSetting;
+  size: SizeSetting;
+  windowInfo: WindowInfo;
+  onThemeChange: (theme: ThemeSetting) => void;
+  onSizeChange: (size: SizeSetting) => void;
+  /** A newer release, or null — surfaced as a badge and an About card. */
+  updateInfo: UpdateInfo | null;
 }
 
 const PANTHEONS = pantheonList();
@@ -52,27 +74,32 @@ export function SetupView({
   onConfirm,
   onClose,
   onPinsChange,
+  theme,
+  size,
+  windowInfo,
+  onThemeChange,
+  onSizeChange,
+  updateInfo,
 }: SetupViewProps) {
   const [player, setPlayer] = useState<GodId | null>(initialPlayer);
   const [opponent, setOpponent] = useState<GodId | null>(initialOpponent);
   // The active slot starts on the player, unless one is already chosen.
   const [slot, setSlot] = useState<Slot>(initialPlayer ? 'opponent' : 'player');
   const [sub, setSub] = useState<SubScreen>(null);
-  // A newer release, if one exists. The check runs once per session, in the
-  // background, and fails silently — surfaced only as a badge and an About row.
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void checkForUpdate().then((info) => {
-      if (!cancelled) setUpdateInfo(info);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Sub-screens render in place of the picker; the draft above is preserved.
+  if (sub === 'settings') {
+    return (
+      <SettingsView
+        theme={theme}
+        size={size}
+        windowInfo={windowInfo}
+        onThemeChange={onThemeChange}
+        onSizeChange={onSizeChange}
+        onClose={() => setSub(null)}
+      />
+    );
+  }
   if (sub === 'customize' && opponent) {
     return (
       <CustomizeView
@@ -99,6 +126,14 @@ export function SetupView({
   const godName = (id: GodId | null): string | null =>
     id ? (counterData.gods[id]?.name ?? null) : null;
 
+  // The god in the slot being filled, and the one in the other slot.
+  const mine = slot === 'player' ? player : opponent;
+  const theirs = slot === 'player' ? opponent : player;
+  // Whose god the other slot's is, from the user's side of the table.
+  const other: Slot = slot === 'player' ? 'opponent' : 'player';
+  const otherTag = other === 'player' ? 'You' : 'Them';
+  const otherHint = other === 'player' ? 'your god' : "your opponent's god";
+
   function pick(godId: GodId) {
     if (slot === 'player') {
       setPlayer(godId);
@@ -108,11 +143,33 @@ export function SetupView({
     }
   }
 
+  function slotButton(which: Slot, label: string, godId: GodId | null) {
+    const name = godName(godId);
+    return (
+      <button
+        type="button"
+        className={`vs-slot ${which} ${slot === which ? 'ring' : ''} ${godId ? '' : 'empty'}`}
+        onClick={() => setSlot(which)}
+        aria-pressed={slot === which}
+        title={slot === which ? undefined : `Change ${label.toLowerCase()}`}
+      >
+        <GodPortrait god={godId ? (counterData.gods[godId] ?? null) : null} size={36} />
+        <span className="vs-text">
+          <span className="vs-label">{label}</span>
+          <span className="vs-name">
+            {name ? softHyphenate(name, SLOT_NAME_FIT) : 'Tap to pick'}
+          </span>
+        </span>
+      </button>
+    );
+  }
+
   return (
     <div className="win">
       <WinTitlebar
-        title={`AOM Counters · ${firstLaunch ? 'Welcome' : 'Setup'}`}
+        title={`AoM Counters · ${firstLaunch ? 'Welcome' : 'Setup'}`}
         onClose={onClose}
+        onSettings={() => setSub('settings')}
       />
 
       {showIntro && (
@@ -136,65 +193,40 @@ export function SetupView({
       )}
 
       <div className="vs-strip">
-        <button
-          type="button"
-          className={`vs-slot player ${slot === 'player' ? 'ring' : ''} ${player ? '' : 'empty'}`}
-          onClick={() => setSlot('player')}
-        >
-          <GodPortrait god={player ? counterData.gods[player]! : null} size={32} role="player" />
-          <div style={{ minWidth: 0 }}>
-            <div className="vs-label">You play</div>
-            <div className="vs-name">{godName(player) ?? 'Tap to pick'}</div>
-          </div>
-        </button>
-        <span className="vs-sep">VS</span>
-        <button
-          type="button"
-          className={`vs-slot opponent ${slot === 'opponent' ? 'ring' : ''} ${opponent ? '' : 'empty'}`}
-          onClick={() => setSlot('opponent')}
-        >
-          <GodPortrait
-            god={opponent ? counterData.gods[opponent]! : null}
-            size={32}
-            role="opponent"
-          />
-          <div style={{ minWidth: 0 }}>
-            <div className="vs-label">Opponent</div>
-            <div className="vs-name">{godName(opponent) ?? 'Tap to pick'}</div>
-          </div>
-        </button>
+        {slotButton('player', 'You play', player)}
+        <span className="vs-sep">vs</span>
+        {slotButton('opponent', 'Opponent', opponent)}
       </div>
 
-      <div className="scroll" style={{ flex: 1 }}>
+      <div className="scroll picker">
         {PANTHEONS.map((pantheon) => (
           <div key={pantheon.id}>
             <div className="pantheon-hd">
               <span>{pantheon.label}</span>
               <span className="rule" />
-              <span style={{ color: 'var(--text-faint)' }}>{pantheon.gods.length}</span>
+              <span>{pantheon.gods.length}</span>
             </div>
             <div className="god-grid">
               {pantheon.gods.map((god) => {
-                const selected =
-                  (slot === 'player' && player === god.id) ||
-                  (slot === 'opponent' && opponent === god.id);
-                const takenByOther =
-                  (slot === 'player' && opponent === god.id) ||
-                  (slot === 'opponent' && player === god.id);
+                const selected = mine === god.id;
+                const heldByOther = theirs === god.id;
                 return (
                   <button
                     key={god.id}
                     type="button"
                     className={`god-cell ${selected ? 'selected' : ''}`}
                     onClick={() => pick(god.id)}
-                    disabled={takenByOther}
-                    style={takenByOther ? { opacity: 0.32, cursor: 'default' } : undefined}
-                    title={
-                      takenByOther ? `${god.name} is already the other god` : god.name
-                    }
+                    aria-pressed={selected}
+                    title={heldByOther ? `${god.name} — ${otherHint}` : god.name}
                   >
-                    <GodPortrait god={god} size={40} />
-                    <div className="god-name">{god.name}</div>
+                    <GodPortrait god={god} size={44} />
+                    <span className="god-name">{softHyphenate(god.name, CELL_NAME_FIT)}</span>
+                    {selected && (
+                      <span className="god-check">
+                        <Icon name="check" size={12} />
+                      </span>
+                    )}
+                    {heldByOther && <span className={`god-tag ${other}`}>{otherTag}</span>}
                   </button>
                 );
               })}
@@ -209,9 +241,9 @@ export function SetupView({
             type="button"
             className="btn ghost"
             onClick={() => setSub('customize')}
-            title={`Reorder ${godName(opponent)}'s threat priority`}
+            title={`Reorder which of ${godName(opponent)}'s units come first in the strip`}
           >
-            ⚙ Customize {godName(opponent)}'s threats
+            Customize {godName(opponent)}'s threat order
           </button>
         </div>
       )}
@@ -229,7 +261,7 @@ export function SetupView({
         <button type="button" className="btn ghost" onClick={onClose}>
           Cancel
         </button>
-        <div style={{ flex: 1 }} />
+        <div className="spacer" />
         <button
           type="button"
           className="btn primary"

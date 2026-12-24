@@ -1,5 +1,5 @@
 /**
- * TypeScript model for counter-data.json (schema v3) and user-settings.json.
+ * TypeScript model for counter-data.json (schema v4) and user-settings.json.
  *
  * The dataset is normalized: catalogs are keyed by id, everything else
  * references those ids. See docs/README.md for the authoritative description.
@@ -34,6 +34,20 @@ export type RosterRole =
   | 'counterRanged'
   | 'counterCavalry';
 
+/**
+ * What a unit is built to do. The engine reads it on an ENEMY unit to learn
+ * that unit's specialty: a role listed in `counterSpecialties` (the three
+ * `counter*` roles) means "built to kill that category"; any other role means
+ * the unit has no specialty.
+ */
+export type CounterRole =
+  | 'general'
+  | 'counterInfantry'
+  | 'counterRanged'
+  | 'counterCavalry'
+  | 'antiBuilding'
+  | 'antiMyth';
+
 export type Age = 'classical' | 'heroic' | 'mythic';
 export type Confidence = 'high' | 'low';
 
@@ -43,9 +57,20 @@ export interface Category {
 }
 
 export interface CounterPlanEntry {
-  /** Roster roles to build against this enemy category, in preference order. */
+  /**
+   * Roster roles to build against this enemy category (or, on a unit, against
+   * that one unit), in preference order.
+   */
   roles: RosterRole[];
   /** Plain-language tip shown in the app. */
+  note: string;
+}
+
+/** What a specialised counterRole means for the unit that carries it. */
+export interface CounterSpecialty {
+  /** The category the unit is built to kill. */
+  strongAgainst: CategoryId;
+  /** Plain-language caveat appended to the counter tip for such a threat. */
   note: string;
 }
 
@@ -64,11 +89,18 @@ export interface God {
 export interface Unit {
   name: string;
   category: CategoryId;
+  /** What the unit is built to do; gives an enemy unit its specialty. */
+  counterRole: CounterRole;
   pantheon: PantheonId;
   image: string;
   isMyth: boolean;
   /** Fortress/unique units are restricted to one major god. */
   uniqueTo?: GodId;
+  /**
+   * Per-unit exception: when this unit is the THREAT, this plan replaces
+   * counterPlan[category]. The specialty filter still applies to it.
+   */
+  counterPlan?: CounterPlanEntry;
 }
 
 export interface MinorGod {
@@ -76,6 +108,18 @@ export interface MinorGod {
   pantheon: PantheonId;
   age: Age;
   mythUnits: UnitId[];
+  confidence: Confidence;
+}
+
+/**
+ * A myth unit that does not come from a minor god: it is trained at a
+ * building by one major god (`godMythUnits`) or by every god of a pantheon
+ * (`pantheonMythUnits`).
+ */
+export interface BuildingMythUnit {
+  unit: UnitId;
+  /** The building that trains it, shown in the UI as "via <building>". */
+  building: string;
   confidence: Confidence;
 }
 
@@ -99,9 +143,9 @@ export type CounterOverride = UnitId[];
 
 /**
  * Only the sections the resolution engine reads are modelled here.
- * `counter-data.json` also carries `counterRoles` and `categoryCounters`, plus
- * a per-unit `counterRole` tag — curator reference that no runtime code
- * consumes, so they are deliberately left untyped.
+ * `counter-data.json` also carries `counterRoles` and `categoryCounters` —
+ * curator reference that no runtime code consumes, so they are deliberately
+ * left untyped.
  */
 export interface CounterData {
   schemaVersion: number;
@@ -109,11 +153,17 @@ export interface CounterData {
   lastUpdated: string;
   categories: Record<CategoryId, Category>;
   counterPlan: Record<CategoryId, CounterPlanEntry>;
+  /** Only the specialised counterRoles have an entry; the rest have none. */
+  counterSpecialties: Partial<Record<CounterRole, CounterSpecialty>>;
   pantheons: Record<PantheonId, Pantheon>;
   gods: Record<GodId, God>;
   units: Record<UnitId, Unit>;
   minorGods: Record<MinorGodId, MinorGod>;
   godMinorChoices: Record<GodId, GodMinorChoices>;
+  /** Myth units one major god trains at a building, whatever its minor gods. */
+  godMythUnits: Record<GodId, BuildingMythUnit[]>;
+  /** Myth units every god of a pantheon trains at a building. */
+  pantheonMythUnits: Record<PantheonId, BuildingMythUnit[]>;
   pantheonThreats: Record<PantheonId, ThreatEntry[]>;
   godSpecificThreats: Record<GodId, ThreatEntry[]>;
   counterOverrides: Record<GodId, Record<UnitId, CounterOverride>>;
@@ -124,12 +174,25 @@ export type WithId<T> = T & { id: string };
 export type GodWithId = WithId<God>;
 export type UnitWithId = WithId<Unit>;
 
-/* ---- user-settings.json (schema v1) ------------------------------------- */
+/* ---- user-settings.json (schema v2) ------------------------------------- */
 
 export type FootprintState = 'collapsed' | 'default' | 'expanded';
 
+/** Colour theme. `system` is shown as "Match Windows" and follows it live. */
+export type ThemeSetting = 'light' | 'dark' | 'system';
+
+/**
+ * UI size: `auto` fits the monitor the window is on, otherwise a fixed
+ * percentage. The size scales text, pictures and the window together.
+ */
+export type SizeSetting = 'auto' | 100 | 125 | 150 | 175 | 200;
+
 export interface UserSettings {
   schemaVersion: number;
+  /** Added in schema v2. */
+  theme: ThemeSetting;
+  /** Added in schema v2. */
+  size: SizeSetting;
   lastPlayerGod: GodId | null;
   lastOpponentGod: GodId | null;
   lastFootprintState: FootprintState;

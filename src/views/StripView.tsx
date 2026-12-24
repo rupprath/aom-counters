@@ -1,8 +1,8 @@
 /**
- * Strip — the in-game always-on-top counter display, built to the design
- * handoff "Strip" spec. Two stacked regions: enemy threats on top, the units
- * to build against them below. Each column is a matchup pair — read down a
- * column to see what to queue against the unit above it.
+ * Strip — the in-game always-on-top counter display. Two stacked regions:
+ * enemy threats on top, the units to build against them below. Each column is
+ * a matchup pair — read down a column to see what to queue against the unit
+ * above it.
  *
  * Footprints (FR-18/19): `default` summarises the enemy myth units as one
  * tile; `expanded` lists every possible myth unit by name. Both resolve to
@@ -11,18 +11,28 @@
  */
 
 import { useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject, WheelEvent } from 'react';
 import { GodImage, UnitImage } from '../components/imageSlots';
+import { UnitCell } from '../components/UnitCell';
 import { counterData } from '../data/counterData';
 import type { ResolvedMatchup } from '../data/resolve';
 import type { UnitWithId } from '../data/schema';
-import { IconClose, IconCollapse, IconExpand, IconMinus, IconSwap } from '../shell/icons';
+import { MYTH_NAME_BOX, MYTH_VIA_FIT_EM, fitName, softHyphenate } from '../lib/hyphenate';
+import type { UpdateInfo } from '../lib/updateCheck';
+import { Icon } from '../shell/icons';
 import { Silhouette } from '../shell/Silhouette';
 import { WinButton } from '../shell/WinButton';
 import { Grip } from '../shell/WinTitlebar';
 
 /** The patch number alone, e.g. "19.10195" from "19.10195 Obsidian Mirror". */
 const PATCH = counterData.gamePatch.split(' ')[0] ?? counterData.gamePatch;
+
+/**
+ * Room for the hero's name, in em of its own font size: the hero zone at its
+ * narrowest (150px) less its padding, tile and gap, over the 13.5px name (see
+ * `.hero-zone` in app.css). Words wider than this get soft hyphens.
+ */
+const HERO_NAME_FIT = 76 / 13.5;
 
 /** Identifies a threat-counter column pair for hover linking ('myth' = group). */
 type PairKey = string;
@@ -32,61 +42,77 @@ interface HoverProps {
   setHovered: (key: PairKey | null) => void;
 }
 
-/** The 44x44 image slot inside a strip column, with its category edge stripe. */
-function StripImg({ unit, silhouetteSize }: { unit: UnitWithId; silhouetteSize: number }) {
-  return (
-    <div className={`img cat-${unit.category} ${unit.category === 'myth' ? 'myth' : ''}`}>
-      <span className="edge" />
-      <UnitImage unit={unit} silhouetteSize={silhouetteSize} />
-    </div>
-  );
-}
-
-/** The category label line under a unit (FR-10: category + name + image). */
-function CategoryCaption({ unit }: { unit: UnitWithId }) {
-  return <div className={`cat cat-${unit.category}`}>{unit.category.toUpperCase()}</div>;
-}
-
 /** One matchup column — an enemy threat or its recommended counter. */
 function UnitCol({
   unit,
   pairKey,
-  caption,
-  possible,
   hovered,
   setHovered,
-}: HoverProps & {
-  unit: UnitWithId;
-  pairKey: PairKey;
-  caption: ReactNode;
-  possible?: boolean;
-}) {
-  const isMyth = unit.category === 'myth';
-  const classes = ['col'];
-  if (possible) classes.push('possible');
-  if (isMyth) classes.push('myth-col');
-  if (hovered === pairKey) classes.push('pair-hover');
+}: HoverProps & { unit: UnitWithId; pairKey: PairKey }) {
   return (
-    <div
-      className={classes.join(' ')}
+    <UnitCell
+      unit={unit}
+      className={hovered === pairKey ? 'pair-hover' : undefined}
       onMouseEnter={() => setHovered(pairKey)}
       onMouseLeave={() => setHovered(null)}
-      title={unit.name}
+    />
+  );
+}
+
+/** One possible enemy myth unit, with the minor god (or building) it comes from. */
+function MythCol({
+  unit,
+  via,
+  hovered,
+  setHovered,
+}: HoverProps & { unit: UnitWithId; via: string }) {
+  const name = fitName(unit.name, MYTH_NAME_BOX);
+  return (
+    <div
+      className={`col myth-col ${hovered === 'myth' ? 'pair-hover' : ''}`}
+      onMouseEnter={() => setHovered('myth')}
+      onMouseLeave={() => setHovered(null)}
+      title={`${unit.name} — via ${via}`}
     >
-      <StripImg unit={unit} silhouetteSize={isMyth ? 18 : 22} />
-      <div className="name">{unit.name}</div>
-      {caption}
+      <div className="tile cat-myth myth">
+        <span className="edge" />
+        <UnitImage unit={unit} silhouetteSize={18} />
+      </div>
+      <div className={`name ${name.tight ? 'tight' : ''}`}>{name.text}</div>
+      <div className="via">via {softHyphenate(via, MYTH_VIA_FIT_EM)}</div>
     </div>
+  );
+}
+
+/**
+ * The picture on top of the myth summary's stack: the first of the myth units
+ * that has one. Some units have no screenshot yet, and a blank top card would
+ * make the whole group look unfinished.
+ */
+function FirstPicture({ units }: { units: UnitWithId[] }) {
+  const [index, setIndex] = useState(0);
+  const unit = units[index];
+  if (!unit) return <Silhouette size={18} kind="unit" />;
+  return (
+    <img
+      className="slot-img"
+      src={`/${unit.image}`}
+      alt=""
+      draggable={false}
+      onError={() => setIndex(index + 1)}
+    />
   );
 }
 
 /** Default footprint: the whole myth group shown as one summary tile (FR-14). */
 function MythSummaryCol({
-  count,
+  units,
   onExpand,
   hovered,
   setHovered,
-}: HoverProps & { count: number; onExpand: () => void }) {
+}: HoverProps & { units: UnitWithId[]; onExpand: () => void }) {
+  const count = units.length;
+  const label = `Show the ${count} possible myth units`;
   return (
     <button
       type="button"
@@ -94,22 +120,24 @@ function MythSummaryCol({
       onMouseEnter={() => setHovered('myth')}
       onMouseLeave={() => setHovered(null)}
       onClick={onExpand}
-      title={`Show ${count} possible myth units`}
+      title={label}
+      aria-label={label}
     >
-      <div className="img myth stack">
-        <span className="edge" />
+      <span className="stack">
         <span className="t t3" />
         <span className="t t2" />
         <span className="t t1">
-          <Silhouette size={18} kind="unit" />
+          <FirstPicture units={units} />
         </span>
         <span className="badge">×{count}</span>
-      </div>
-      <div className="name">Myth units</div>
-      <div className="via">
+      </span>
+      <span className="name">Myth units</span>
+      <span className="via">
         {count} possible
-        <span className="chev">▾</span>
-      </div>
+        <span className="chev">
+          <Icon name="down" size={10} />
+        </span>
+      </span>
     </button>
   );
 }
@@ -128,12 +156,12 @@ function HeroZone({
       onMouseEnter={() => setHovered('myth')}
       onMouseLeave={() => setHovered(null)}
     >
-      <div className="img cat-hero">
+      <div className="tile cat-hero">
         <span className="edge" />
         <UnitImage unit={hero} silhouetteSize={20} />
       </div>
       <div className="body">
-        <div className="name">{hero.name}</div>
+        <div className="name">{softHyphenate(hero.name, HERO_NAME_FIT)}</div>
         <div className="sub">
           {expanded ? `Beats all ${mythCount} myth units` : 'Beats every myth unit'}
         </div>
@@ -145,6 +173,10 @@ function HeroZone({
 interface StripViewProps {
   matchup: ResolvedMatchup;
   expanded: boolean;
+  /** A newer release, shown as a small chip in the bar; null when current. */
+  updateInfo: UpdateInfo | null;
+  /** Open the About screen at its update card. */
+  onShowUpdate: () => void;
   onToggleExpand: () => void;
   onMinimise: () => void;
   onNewMatch: () => void;
@@ -154,6 +186,8 @@ interface StripViewProps {
 export function StripView({
   matchup,
   expanded,
+  updateInfo,
+  onShowUpdate,
   onToggleExpand,
   onMinimise,
   onNewMatch,
@@ -177,50 +211,70 @@ export function StripView({
     });
   }
 
+  // An ordinary mouse wheel scrolls the tracks sideways — there is nothing to
+  // scroll vertically, and no other way to reach columns that do not fit.
+  function wheelSideways(event: WheelEvent<HTMLDivElement>) {
+    if (event.deltaX !== 0 || event.deltaY === 0) return;
+    event.currentTarget.scrollLeft += event.deltaY;
+  }
+
   const { player, opponent, threats, mythUnits, mythCounter } = matchup;
   const hero = mythCounter.units[0];
-  const showMyth = mythUnits.length > 0;
+  const firstMyth = mythUnits[0];
   const hover: HoverProps = { hovered, setHovered };
+  // Read by the stylesheet to give both tracks the same scrolling width.
+  const metrics = { '--myth-count': mythUnits.length } as CSSProperties;
 
   return (
-    <div className="strip">
+    <div className={`strip ${expanded ? 'expanded' : ''}`} style={metrics}>
       <div className="strip-bar" data-tauri-drag-region>
         <Grip />
         <span className="vs-mini" data-tauri-drag-region>
           <span className="gp p1">
-            <GodImage god={player} silhouetteSize={10} />
+            <GodImage god={player} silhouetteSize={12} />
           </span>
           <span className="glyph">{player.name}</span>
           <span className="arrow">→</span>
           <span className="glyph">{opponent.name}</span>
           <span className="gp p2">
-            <GodImage god={opponent} silhouetteSize={10} />
+            <GodImage god={opponent} silhouetteSize={12} />
           </span>
         </span>
         <span className="meta" data-tauri-drag-region>
-          AOM Patch: {PATCH}
+          Game patch {PATCH}
         </span>
         <span className="strip-actions">
+          {updateInfo && (
+            <button
+              type="button"
+              className="update-chip"
+              onClick={onShowUpdate}
+              title={`Version ${updateInfo.latest} is available — open About to update`}
+            >
+              <span className="dot" aria-hidden="true" />
+              Update
+            </button>
+          )}
           <button
             type="button"
             className="new-match-btn"
             onClick={onNewMatch}
             title="Pick a new matchup"
           >
-            {IconSwap}
+            <Icon name="swap" size={12} />
             <span>New match</span>
           </button>
           <WinButton
             title={expanded ? 'Collapse to compact view' : 'Expand to full matchup'}
             onClick={onToggleExpand}
           >
-            {expanded ? IconCollapse : IconExpand}
+            <Icon name={expanded ? 'collapse' : 'expand'} size={12} />
           </WinButton>
           <WinButton title="Collapse to icon" onClick={onMinimise}>
-            {IconMinus}
+            <Icon name="minus" size={12} />
           </WinButton>
           <WinButton title="Close" kind="close" onClick={onClose}>
-            {IconClose}
+            <Icon name="close" size={12} />
           </WinButton>
         </span>
       </div>
@@ -236,28 +290,26 @@ export function StripView({
             className="row-track"
             ref={enemyTrack}
             onScroll={() => syncScroll(enemyTrack, counterTrack)}
+            onWheel={wheelSideways}
           >
             {threats.map((threat) => (
               <UnitCol
                 key={threat.unit.id}
                 unit={threat.unit}
                 pairKey={threat.unit.id}
-                caption={<CategoryCaption unit={threat.unit} />}
                 {...hover}
               />
             ))}
-            {showMyth && (
+            {firstMyth && (
               <>
                 <div className="myth-divider" />
                 {expanded ? (
                   <>
                     {mythUnits.map((myth) => (
-                      <UnitCol
+                      <MythCol
                         key={myth.unit.id}
                         unit={myth.unit}
-                        pairKey="myth"
-                        possible
-                        caption={<div className="via">via {myth.via[0]?.name ?? '—'}</div>}
+                        via={myth.via[0]?.name ?? '—'}
                         {...hover}
                       />
                     ))}
@@ -265,13 +317,20 @@ export function StripView({
                       type="button"
                       className="myth-fold"
                       onClick={onToggleExpand}
-                      title="Collapse myth list"
+                      title="Collapse the myth list"
+                      aria-label="Collapse the myth list"
                     >
-                      ▴
+                      <Icon name="up" size={10} />
                     </button>
                   </>
                 ) : (
-                  <MythSummaryCol count={mythUnits.length} onExpand={onToggleExpand} {...hover} />
+                  <MythSummaryCol
+                    // Keyed by matchup, so the picture search starts afresh.
+                    key={opponent.id}
+                    units={mythUnits.map((myth) => myth.unit)}
+                    onExpand={onToggleExpand}
+                    {...hover}
+                  />
                 )}
               </>
             )}
@@ -289,21 +348,21 @@ export function StripView({
             className="row-track"
             ref={counterTrack}
             onScroll={() => syncScroll(counterTrack, enemyTrack)}
+            onWheel={wheelSideways}
           >
-            {threats.map((threat) => {
+            {threats.map((threat): ReactNode => {
               const counterUnit = threat.counter.units[0];
-              if (!counterUnit) return null;
+              if (!counterUnit) return <div className="col" key={threat.unit.id} />;
               return (
                 <UnitCol
                   key={threat.unit.id}
                   unit={counterUnit}
                   pairKey={threat.unit.id}
-                  caption={<CategoryCaption unit={counterUnit} />}
                   {...hover}
                 />
               );
             })}
-            {showMyth && hero && (
+            {firstMyth && hero ? (
               <>
                 <div className="myth-divider" />
                 <HeroZone
@@ -313,8 +372,9 @@ export function StripView({
                   {...hover}
                 />
               </>
+            ) : (
+              <div className="row-end" />
             )}
-            <div className="row-end" />
           </div>
         </div>
       </div>

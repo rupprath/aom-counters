@@ -21,9 +21,10 @@ app's About screen when a new release is detected.
 
 ### Latest release
 
-The current release is **v1.0.0**. Download the Windows installer directly from
-the [latest release page](https://github.com/rupprath/aom-counters/releases/latest),
-or browse [all releases](https://github.com/rupprath/aom-counters/releases).
+The newest version is always on the
+[latest release page](https://github.com/rupprath/aom-counters/releases/latest) —
+download the Windows installer directly from there, or browse
+[all releases](https://github.com/rupprath/aom-counters/releases).
 
 ## Features
 
@@ -33,8 +34,13 @@ or browse [all releases](https://github.com/rupprath/aom-counters/releases).
   states: a collapsed pip, a compact strip, and a full matchup strip.
 - **Curated counter data** — all 23 major gods and 7 pantheons, cross-checked
   against multiple sources for the current balance patch.
-- **Threat customization** — optionally reorder which enemy units a given
+- **Custom ordering** — optionally reorder which enemy units a given
   opponent god prioritizes.
+- **Light and dark themes** — light by default, dark if you prefer, or set it
+  to match Windows.
+- **Adjustable size** — scale the whole overlay from 100% to 200%, or leave it
+  on Auto to fit the monitor it is on. The window never grows past the edge of
+  the screen, and it remembers where you put it.
 - **Fully offline** — core lookup and display work with no internet connection.
   The only network request the app ever makes is a once-per-launch check to
   GitHub for a newer release.
@@ -87,3 +93,8 @@ See the [Microsoft Game Content Usage Rules](https://www.xbox.com/en-US/develope
 
 AoM Counters is an independent fan project. It is not affiliated with,
 endorsed by, or sponsored by Microsoft.
+
+## Contact
+
+Questions, bug reports, or feedback about the app? Reach out to Rob Rupprath at
+[rob@omega.net](mailto:rob@omega.net).

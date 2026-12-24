@@ -1,5 +1,8 @@
 {
-  "schemaVersion": 1,
+  "_comment": "Keys starting with an underscore are documentation and are ignored. theme: \"light\", \"dark\" or \"system\" (Match Windows). size: \"auto\" (fits the monitor the window is on) or 100, 125, 150, 175 or 200 (percent). Window positions are not stored here; the app keeps them in window-state.json in the same folder.",
+  "schemaVersion": 2,
+  "theme": "light",
+  "size": "auto",
   "lastPlayerGod": "zeus",
   "lastOpponentGod": "set",
   "lastFootprintState": "default",

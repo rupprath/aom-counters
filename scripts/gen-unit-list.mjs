@@ -40,6 +40,12 @@ for (const minorGod of Object.values(data.minorGods)) {
     for (const id of minorGod.mythUnits) referenced.add(id);
   }
 }
+// Myth units trained at a building: by one god, or by a whole pantheon.
+for (const section of [data.godMythUnits, data.pantheonMythUnits]) {
+  for (const list of Object.values(section)) {
+    if (Array.isArray(list)) for (const entry of list) referenced.add(entry.unit);
+  }
+}
 
 const allUnits = Object.entries(data.units).map(([id, u]) => ({ id, ...u }));
 const needed = allUnits.filter((u) => referenced.has(u.id));

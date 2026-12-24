@@ -6,9 +6,11 @@
  * compares the running build against the latest GitHub release and, if a newer
  * one exists, lets the user hand off to `winget upgrade`.
  *
- * The check runs once per app session (from the Setup screen) and fails
- * silently — offline, rate-limited, repo not found, malformed tag — so core
- * lookup stays fully offline-capable (NFR-5).
+ * The check runs once per app session, at launch — whichever screen the app
+ * opens on, so a returning user who lands straight in the strip is told too.
+ * Data fixes only reach users through app updates, so being told matters. It
+ * fails silently — offline, rate-limited, repo not found, malformed tag — so
+ * core lookup stays fully offline-capable (NFR-5).
  */
 
 import { getAppVersion } from './tauri';
@@ -24,6 +26,9 @@ const GITHUB_REPO = 'rupprath/aom-counters';
 export const WINGET_PACKAGE_ID = 'Rupprath.AoMCounters';
 
 const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+
+/** The latest release's page — the fallback "Release notes" link target. */
+export const RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
 
 /** Details of a release newer than the running build. */
 export interface UpdateInfo {
@@ -103,7 +108,7 @@ async function runCheck(): Promise<UpdateInfo | null> {
       current,
       releaseUrl: isSafeReleaseUrl(data.html_url)
         ? data.html_url
-        : `https://github.com/${GITHUB_REPO}/releases/latest`,
+        : RELEASES_URL,
     };
   } catch {
     // Offline or any other failure: stay quiet, the app works without this.

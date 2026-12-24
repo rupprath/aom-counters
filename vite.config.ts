@@ -20,6 +20,11 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // Cargo rewrites src-tauri/target while it builds. Watching that folder
+    // crashes the dev server with EBUSY during `tauri dev`.
+    watch: {
+      ignored: ['**/src-tauri/**'],
+    },
   },
   test: {
     include: ['src/**/*.test.ts'],

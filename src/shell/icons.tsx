@@ -1,80 +1,48 @@
 /**
- * Inline SVG glyphs for the window chrome. Lifted from the design prototype's
- * `app.jsx`; no external icon set is used (keeps the bundle tiny and offline).
+ * Inline SVG glyphs for the window chrome — one 14x14 stroke set, drawn in the
+ * current text colour. No external icon set is used (keeps the bundle tiny
+ * and offline).
  */
 
-export const IconClose = (
-  <svg width="9" height="9" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-  </svg>
-);
+import type { ReactNode } from 'react';
 
-export const IconMinus = (
-  <svg width="9" height="9" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path d="M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-  </svg>
-);
+const PATHS = {
+  close: <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" />,
+  minus: <path d="M3 7h8" />,
+  /** Outward arrows — switch to the expanded footprint. */
+  expand: <path d="M8 3h3v3M11 3L7.6 6.4M6 11H3V8M3 11l3.4-3.4" />,
+  /** Inward arrows — switch back to the default (compact) footprint. */
+  collapse: <path d="M11 6.4H7.6V3M7.6 6.4L11 3M3 7.6h3.4V11M6.4 7.6L3 11" />,
+  swap: <path d="M2 4.8h9.5L9 2.3M12 9.2H2.5L5 11.7" />,
+  gear: (
+    <>
+      <circle cx="7" cy="7" r="2.1" />
+      <path d="M7 1.4v1.9M7 10.7v1.9M1.4 7h1.9M10.7 7h1.9M3 3l1.4 1.4M9.6 9.6L11 11M3 11l1.4-1.4M9.6 4.4L11 3" />
+    </>
+  ),
+  down: <path d="M3.5 5.5L7 9l3.5-3.5" />,
+  up: <path d="M3.5 8.5L7 5l3.5 3.5" />,
+  check: <path d="M3 7.4l2.6 2.6L11 4.4" />,
+} satisfies Record<string, ReactNode>;
 
-export const IconSwap = (
-  <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path
-      d="M3.5 5.5h8M9 3l2.5 2.5L9 8M12.5 10.5h-8M7 8l-2.5 2.5L7 13"
+export type IconName = keyof typeof PATHS;
+
+/** A chrome glyph at `size` pixels. Decorative: the button carries the label. */
+export function Icon({ name, size = 12 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/** Outward arrows — switch to the expanded footprint. */
-export const IconExpand = (
-  <svg width="9" height="9" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path
-      d="M9 2h5v5M14 2L9.5 6.5M7 14H2V9M2 14l4.5-4.5"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/** Chevron up — move a list item earlier. */
-export const IconUp = (
-  <svg width="9" height="9" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path
-      d="M3.5 10.5L8 6l4.5 4.5"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/** Chevron down — move a list item later. */
-export const IconDown = (
-  <svg width="9" height="9" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path
-      d="M3.5 5.5L8 10l4.5-4.5"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/** Inward arrows — switch back to the default (compact) footprint. */
-export const IconCollapse = (
-  <svg width="9" height="9" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path
-      d="M13 3L8.5 7.5M8.5 7.5H13M8.5 7.5V3M3 13l4.5-4.5M7.5 8.5H3M7.5 8.5V13"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+      aria-hidden="true"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}

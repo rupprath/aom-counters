@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 3,
-  "gamePatch": "19.10195 Obsidian Mirror",
-  "lastUpdated": "2026-05-20",
-  "_about": "Counter dataset for the AoM Retold Counter Companion. All 23 major gods, 7 pantheon rosters, 72 minor gods, and the myth unit catalog are populated. Verified against multiple sources; low-confidence minor-god myth attributions carry confidence:'low'. See README.md.",
+  "schemaVersion": 4,
+  "gamePatch": "19.18883",
+  "lastUpdated": "2026-12-24",
+  "_about": "Counter dataset for the AoM Retold Counter Companion. All 23 major gods, 7 pantheon rosters, 69 minor gods, and the myth unit catalog are populated. Audited against the official patch notes and the wiki for 1.1; attributions that rest on the wiki alone carry confidence:'low'. See docs/README.md.",
   "categories": {
     "infantry": {
       "label": "Infantry",
@@ -34,6 +34,7 @@
     }
   },
   "counterRoles": {
+    "_comment": "Values for a unit's counterRole. The engine reads the three counter* roles on an ENEMY unit as its specialty (see counterSpecialties); the other roles give it none.",
     "general": "Well-rounded unit with no single hard target.",
     "counterInfantry": "Hard counter to infantry.",
     "counterRanged": "Hard counter to ranged soldiers.",
@@ -72,32 +73,37 @@
     ]
   },
   "counterPlan": {
-    "_comment": "Recommendation engine. For an enemy unit of category KEY, recommend units filling the listed roster roles from the PLAYER god's pantheon, in order. note is the plain-language tip shown in the app.",
+    "_comment": "Recommendation engine. For an enemy unit of category KEY, recommend units filling the listed roster roles from the PLAYER god's pantheon, in order. A role is skipped when the pantheon lacks it, or when its unit belongs to the category the enemy unit is built to kill (counterSpecialties); if that leaves nothing, the roles are resolved again without the specialty filter. A unit may carry its own counterPlan, which replaces its category's entry. note is the plain-language tip shown in the app.",
     "infantry": {
       "roles": [
         "counterInfantry",
-        "ranged"
+        "ranged",
+        "infantry",
+        "cavalry"
       ],
-      "note": "Hit enemy infantry with your counter-infantry unit, backed by ranged soldiers."
+      "note": "Enemy infantry falls to your counter-infantry unit and to ranged soldiers; failing those, meet it with infantry or cavalry."
     },
     "ranged": {
       "roles": [
         "counterRanged",
-        "cavalry"
+        "cavalry",
+        "infantry"
       ],
-      "note": "Close the gap on enemy ranged units with cavalry or your counter-archer unit."
+      "note": "Run down enemy ranged units with your counter-archer unit or cavalry; failing those, close in with infantry."
     },
     "cavalry": {
       "roles": [
         "counterCavalry",
-        "infantry"
+        "infantry",
+        "ranged"
       ],
-      "note": "Block enemy cavalry with your dedicated anti-cavalry unit."
+      "note": "Block enemy cavalry with your anti-cavalry unit or infantry; failing those, shoot it down with ranged soldiers."
     },
     "siege": {
       "roles": [
         "cavalry",
-        "counterInfantry"
+        "counterInfantry",
+        "infantry"
       ],
       "note": "Siege is slow and fragile. Rush it with fast cavalry or infantry."
     },
@@ -122,11 +128,28 @@
       "note": "Use siege weapons to bring down buildings."
     }
   },
+  "counterSpecialties": {
+    "_comment": "An enemy unit's specialty, keyed by its counterRole. A unit whose counterRole is listed here is built to kill units of category strongAgainst, so the engine never recommends a unit of that category against it while the player's roster has an alternative. note is appended to the counter tip for such a threat. A counterRole not listed here means no specialty.",
+    "counterInfantry": {
+      "strongAgainst": "infantry",
+      "note": "This unit is built to kill infantry, so do not send infantry against it."
+    },
+    "counterRanged": {
+      "strongAgainst": "ranged",
+      "note": "This unit is built to kill ranged soldiers, so do not send ranged soldiers against it."
+    },
+    "counterCavalry": {
+      "strongAgainst": "cavalry",
+      "note": "This unit is built to kill cavalry, so do not send cavalry against it."
+    }
+  },
   "_rosterNotes": {
     "norse": "No dedicated foot-archer role. The Throwing Axeman (counterInfantry) is a ranged infantry unit and is the closest Norse equivalent. This reflects the Norse lacking true archers.",
-    "chinese": "No dedicated counterInfantry role. Anti-infantry duty falls to the ranged Fire Archer and Chu Ko Nu. This reflects a known Chinese roster weakness.",
+    "atlantean": "The siege role is filled by the Destroyer, an anti-building infantry unit (9x vs buildings, no bonus vs infantry). The Cheiroballista is classed as a siege weapon but is the counterInfantry unit (5x vs infantry) and does little to buildings.",
+    "chinese": "counterInfantry is the Fire Archer (3x vs infantry, in-game text 'Counter infantry'), which also fills the ranged role. The Chu Ko Nu has had no infantry bonus since update 18.21333 and is a general ranged unit.",
+    "japanese": "The Samurai (counterInfantry) is only a soft anti-infantry unit (1.5x vs infantry). It keeps the role.",
     "aztec": "The siege role is filled by Otontin Smasher, an anti-building infantry unit, because the Aztecs field no siege engines.",
-    "_appNote": "When counterPlan lists a role a pantheon lacks, the app falls back to the next role in the list."
+    "_appNote": "When counterPlan lists a role a pantheon lacks, the app falls back to the next role in the list. It does the same when the role's unit belongs to the category the enemy unit is built to kill."
   },
   "pantheons": {
     "greek": {
@@ -170,12 +193,12 @@
       "label": "Atlantean",
       "roster": {
         "infantry": "at_murmillo",
-        "counterInfantry": "at_destroyer",
+        "counterInfantry": "at_cheiroballista",
         "counterCavalry": "at_katapeltes",
         "ranged": "at_arcus",
         "counterRanged": "at_turma",
         "cavalry": "at_contarius",
-        "siege": "at_cheiroballista",
+        "siege": "at_destroyer",
         "hero": "at_hero"
       }
     },
@@ -183,6 +206,7 @@
       "label": "Chinese",
       "roster": {
         "infantry": "ch_dao_swordsman",
+        "counterInfantry": "ch_fire_archer",
         "counterCavalry": "ch_ge_halberdier",
         "ranged": "ch_fire_archer",
         "counterRanged": "ch_wuzu_javelineer",
@@ -415,7 +439,7 @@
       "image": "images/units/gr_myrmidon.png",
       "isMyth": false,
       "uniqueTo": "zeus",
-      "_note": "Fortress unit. Bonus damage vs non-Greek human soldiers."
+      "_note": "Fortress unit. Deals divine damage, which ignores armor. Has no bonus vs human soldiers in Retold."
     },
     "gr_hetairos": {
       "name": "Hetairos",
@@ -425,7 +449,7 @@
       "image": "images/units/gr_hetairos.png",
       "isMyth": false,
       "uniqueTo": "poseidon",
-      "_note": "Fortress unit. Cavalry also effective against buildings."
+      "_note": "Fortress unit. Area attack, 1.5x vs ranged soldiers. Has no bonus vs buildings in Retold."
     },
     "eg_spearman": {
       "name": "Spearman",
@@ -500,12 +524,13 @@
       "isMyth": false
     },
     "no_ulfsark": {
-      "name": "Ulfsark",
+      "name": "Berserk",
       "category": "infantry",
       "counterRole": "general",
       "pantheon": "norse",
       "image": "images/units/no_ulfsark.png",
-      "isMyth": false
+      "isMyth": false,
+      "_note": "Named Berserk in Retold (Ulfsark before). The id and image file keep the old name so saved pins keep working."
     },
     "no_throwing_axeman": {
       "name": "Throwing Axeman",
@@ -513,7 +538,15 @@
       "counterRole": "counterInfantry",
       "pantheon": "norse",
       "image": "images/units/no_throwing_axeman.png",
-      "isMyth": false
+      "isMyth": false,
+      "counterPlan": {
+        "roles": [
+          "cavalry",
+          "ranged"
+        ],
+        "note": "Charge Throwing Axemen with cavalry, which they are weak against; failing that, use ranged soldiers."
+      },
+      "_note": "Own counterPlan: update 19.14612 raised its pierce armor 15% -> 25% and cut its hack armor 30% -> 20%; the developer note says this helps it survive ranged units and weakens it against cavalry and fast infantry."
     },
     "no_hirdman": {
       "name": "Hirdman",
@@ -582,10 +615,11 @@
     "at_destroyer": {
       "name": "Destroyer",
       "category": "infantry",
-      "counterRole": "counterInfantry",
+      "counterRole": "antiBuilding",
       "pantheon": "atlantean",
       "image": "images/units/at_destroyer.png",
-      "isMyth": false
+      "isMyth": false,
+      "_note": "9x vs buildings, no bonus vs infantry. Fills the Atlantean siege role."
     },
     "at_katapeltes": {
       "name": "Katapeltes",
@@ -630,10 +664,11 @@
     "at_cheiroballista": {
       "name": "Cheiroballista",
       "category": "siege",
-      "counterRole": "antiBuilding",
+      "counterRole": "counterInfantry",
       "pantheon": "atlantean",
       "image": "images/units/at_cheiroballista.png",
-      "isMyth": false
+      "isMyth": false,
+      "_note": "5x vs infantry. Classed as a siege weapon, but does little to buildings."
     },
     "at_hero": {
       "name": "Atlantean Hero",
@@ -670,10 +705,11 @@
     "ch_fire_archer": {
       "name": "Fire Archer",
       "category": "ranged",
-      "counterRole": "general",
+      "counterRole": "counterInfantry",
       "pantheon": "chinese",
       "image": "images/units/ch_fire_archer.png",
-      "isMyth": false
+      "isMyth": false,
+      "_note": "3x vs infantry; in-game text 'Counter infantry'."
     },
     "ch_chu_ko_nu": {
       "name": "Chu Ko Nu",
@@ -841,7 +877,8 @@
       "counterRole": "general",
       "pantheon": "aztec",
       "image": "images/units/az_jaguar_rider.png",
-      "isMyth": false
+      "isMyth": false,
+      "_note": "Mythic Age unit. Tezcatlipoca gets it one Age earlier (Heroic) since update 19.12998."
     },
     "az_ocelotl_warrior": {
       "name": "Ocelotl Warrior",
@@ -986,6 +1023,15 @@
       "pantheon": "greek",
       "image": "images/units/gr_siren.png",
       "isMyth": true
+    },
+    "gr_harpy": {
+      "name": "Harpy",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "greek",
+      "image": "images/units/gr_harpy.png",
+      "isMyth": true,
+      "_note": "Demeter only. Trained at the Temple (see godMythUnits), not granted by a minor god."
     },
     "eg_sphinx": {
       "name": "Sphinx",
@@ -1163,6 +1209,22 @@
       "image": "images/units/no_fafnir.png",
       "isMyth": true
     },
+    "no_troll": {
+      "name": "Troll",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "norse",
+      "image": "images/units/no_troll.png",
+      "isMyth": true
+    },
+    "no_fenris_wolf_brood": {
+      "name": "Fenris Wolf Brood",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "norse",
+      "image": "images/units/no_fenris_wolf_brood.png",
+      "isMyth": true
+    },
     "at_promethean": {
       "name": "Promethean",
       "category": "myth",
@@ -1252,11 +1314,19 @@
       "isMyth": true
     },
     "at_man_o_war": {
-      "name": "Man o' War",
+      "name": "Man O' War",
       "category": "myth",
       "counterRole": "general",
       "pantheon": "atlantean",
       "image": "images/units/at_man_o_war.png",
+      "isMyth": true
+    },
+    "at_centimanus": {
+      "name": "Centimanus",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "atlantean",
+      "image": "images/units/at_centimanus.png",
       "isMyth": true
     },
     "ch_qilin": {
@@ -1331,14 +1401,6 @@
       "image": "images/units/ch_zhuque.png",
       "isMyth": true
     },
-    "jp_yamabushi": {
-      "name": "Yamabushi",
-      "category": "myth",
-      "counterRole": "general",
-      "pantheon": "japanese",
-      "image": "images/units/jp_yamabushi.png",
-      "isMyth": true
-    },
     "jp_wanyudo": {
       "name": "Wanyūdō",
       "category": "myth",
@@ -1385,6 +1447,38 @@
       "counterRole": "general",
       "pantheon": "japanese",
       "image": "images/units/jp_shinigami.png",
+      "isMyth": true
+    },
+    "jp_jorogumo": {
+      "name": "Jorogumo",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "japanese",
+      "image": "images/units/jp_jorogumo.png",
+      "isMyth": true
+    },
+    "jp_raiju": {
+      "name": "Raiju",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "japanese",
+      "image": "images/units/jp_raiju.png",
+      "isMyth": true
+    },
+    "jp_asura": {
+      "name": "Asura",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "japanese",
+      "image": "images/units/jp_asura.png",
+      "isMyth": true
+    },
+    "jp_onmoraki": {
+      "name": "Onmoraki",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "japanese",
+      "image": "images/units/jp_onmoraki.png",
       "isMyth": true
     },
     "az_axolotl": {
@@ -1443,6 +1537,38 @@
       "image": "images/units/az_soul_guide.png",
       "isMyth": true
     },
+    "az_maquizcoatl": {
+      "name": "Maquizcoatl",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "aztec",
+      "image": "images/units/az_maquizcoatl.png",
+      "isMyth": true
+    },
+    "az_chaneque": {
+      "name": "Chaneque",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "aztec",
+      "image": "images/units/az_chaneque.png",
+      "isMyth": true
+    },
+    "az_ayotochtli": {
+      "name": "Ayotochtli",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "aztec",
+      "image": "images/units/az_ayotochtli.png",
+      "isMyth": true
+    },
+    "az_tunkuluchu": {
+      "name": "Tunkuluchu",
+      "category": "myth",
+      "counterRole": "general",
+      "pantheon": "aztec",
+      "image": "images/units/az_tunkuluchu.png",
+      "isMyth": true
+    },
     "gr_amazon_archer": {
       "name": "Amazon Archer",
       "category": "ranged",
@@ -1458,7 +1584,7 @@
       "category": "ranged",
       "counterRole": "antiBuilding",
       "pantheon": "greek",
-      "image": "images/units/gr_gastraphetes.png",
+      "image": "images/units/gr_gastraphetoros.png",
       "isMyth": false,
       "uniqueTo": "hades",
       "_note": "Fortress unit. Long-range ranged soldier also effective against buildings."
@@ -1672,7 +1798,7 @@
     ],
     "aztec": [
       {
-        "unit": "az_jaguar_rider",
+        "unit": "az_tlamanih_spearman",
         "priority": 1
       },
       {
@@ -1680,23 +1806,23 @@
         "priority": 2
       },
       {
-        "unit": "az_shorn_one",
+        "unit": "az_ocelotl_warrior",
         "priority": 3
       },
       {
-        "unit": "az_tlamanih_spearman",
+        "unit": "az_coyote_warrior",
         "priority": 4
       },
       {
-        "unit": "az_coyote_warrior",
+        "unit": "az_shorn_one",
         "priority": 5
       },
       {
-        "unit": "az_ocelotl_warrior",
+        "unit": "az_eagle_warrior",
         "priority": 6
       },
       {
-        "unit": "az_eagle_warrior",
+        "unit": "az_jaguar_rider",
         "priority": 7
       },
       {
@@ -1734,8 +1860,8 @@
   },
   "mythLayerStatus": {
     "status": "complete",
-    "_comment": "Enemy myth units are computed: for opponent god G, possible myth units = the union of minorGods[m].mythUnits for every m in godMinorChoices[G] across all three ages. Display each as 'possible'. All resolve to the player's hero via counterPlan.myth.",
-    "lowConfidenceNote": "Minor gods with confidence:'low' have myth-unit attributions resting on a single or circumstantial source (most Japanese and several Aztec minor gods, plus Greek Hephaestus/Hera, Norse Heimdall, Atlantean Helios/Hekate, Chinese Houtu/Rushou). Re-verify after future patches."
+    "_comment": "Enemy myth units are computed: for opponent god G, possible myth units = the union of minorGods[m].mythUnits for every m in godMinorChoices[G] across all three ages, then godMythUnits[G], then pantheonMythUnits[G.pantheon], de-duplicated by unit id. Display each as 'possible'. All resolve to the player's hero via counterPlan.myth.",
+    "lowConfidenceNote": "confidence:'low' marks an attribution that rests on the Fandom wiki alone: the minor gods Hephaestus, Dionysus, Nephthys, Njord, Hyperion, Coyolxauhqui and Tlaloc, and every pantheonMythUnits entry. Everything else is 'high': named by an official patch note or pantheon page, or confirmed by the 1.1 audit. Re-verify after future patches."
   },
   "counterOverrides": {
     "_comment": "Player-god-specific exceptions to counterPlan, keyed by player god id then threat unit id. Empty for now; add only where a god's bonuses make the generic recommendation clearly wrong."
@@ -1791,10 +1917,9 @@
       "pantheon": "greek",
       "age": "heroic",
       "mythUnits": [
-        "gr_hydra",
-        "gr_scylla"
+        "gr_hydra"
       ],
-      "confidence": "high"
+      "confidence": "low"
     },
     "aphrodite": {
       "name": "Aphrodite",
@@ -1828,8 +1953,7 @@
       "pantheon": "greek",
       "age": "mythic",
       "mythUnits": [
-        "gr_colossus",
-        "gr_carcinos"
+        "gr_colossus"
       ],
       "confidence": "low"
     },
@@ -1840,7 +1964,7 @@
       "mythUnits": [
         "gr_medusa"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "persephone": {
       "name": "Persephone",
@@ -1902,10 +2026,9 @@
       "pantheon": "egyptian",
       "age": "heroic",
       "mythUnits": [
-        "eg_scorpion_man",
-        "eg_leviathan"
+        "eg_scorpion_man"
       ],
-      "confidence": "high"
+      "confidence": "low"
     },
     "osiris": {
       "name": "Osiris",
@@ -1948,7 +2071,7 @@
       "pantheon": "norse",
       "age": "classical",
       "mythUnits": [
-        "no_einheri"
+        "no_troll"
       ],
       "confidence": "high"
     },
@@ -1959,7 +2082,7 @@
       "mythUnits": [
         "no_einheri"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "ullr": {
       "name": "Ullr",
@@ -1993,10 +2116,9 @@
       "pantheon": "norse",
       "age": "heroic",
       "mythUnits": [
-        "no_kraken",
         "no_mountain_giant"
       ],
-      "confidence": "high"
+      "confidence": "low"
     },
     "aegir": {
       "name": "Aegir",
@@ -2021,7 +2143,7 @@
       "pantheon": "norse",
       "age": "mythic",
       "mythUnits": [
-        "no_jormun_elver"
+        "no_fenris_wolf_brood"
       ],
       "confidence": "high"
     },
@@ -2078,10 +2200,9 @@
       "pantheon": "atlantean",
       "age": "heroic",
       "mythUnits": [
-        "at_nereid",
         "at_satyr"
       ],
-      "confidence": "high"
+      "confidence": "low"
     },
     "rheia": {
       "name": "Rheia",
@@ -2107,16 +2228,16 @@
       "pantheon": "atlantean",
       "age": "mythic",
       "mythUnits": [
-        "at_argus"
+        "at_centimanus"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "atlas": {
       "name": "Atlas",
       "pantheon": "atlantean",
       "age": "mythic",
       "mythUnits": [
-        "at_lampades"
+        "at_argus"
       ],
       "confidence": "high"
     },
@@ -2125,9 +2246,9 @@
       "pantheon": "atlantean",
       "age": "mythic",
       "mythUnits": [
-        "at_man_o_war"
+        "at_lampades"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "xuannu": {
       "name": "Xuannü",
@@ -2152,9 +2273,9 @@
       "pantheon": "chinese",
       "age": "classical",
       "mythUnits": [
-        "ch_baihu"
+        "ch_qiongqi"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "goumang": {
       "name": "Goumang",
@@ -2179,9 +2300,10 @@
       "pantheon": "chinese",
       "age": "heroic",
       "mythUnits": [
-        "ch_qiongqi"
+        "ch_baihu"
       ],
-      "confidence": "low"
+      "confidence": "high",
+      "_note": "Also grants the Pixiu, a trade/economy myth unit that does not fight. It is deliberately not listed as a possible enemy myth unit."
     },
     "gonggong": {
       "name": "Gonggong",
@@ -2215,9 +2337,9 @@
       "pantheon": "japanese",
       "age": "classical",
       "mythUnits": [
-        "jp_yamabushi"
+        "jp_kamaitachi"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "minakatatomi": {
       "name": "Minakatatomi",
@@ -2232,8 +2354,10 @@
       "name": "Inari Ōkami",
       "pantheon": "japanese",
       "age": "classical",
-      "mythUnits": [],
-      "confidence": "low"
+      "mythUnits": [
+        "jp_jorogumo"
+      ],
+      "confidence": "high"
     },
     "hachiman": {
       "name": "Hachiman",
@@ -2242,34 +2366,34 @@
       "mythUnits": [
         "jp_tengu"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "raijin": {
       "name": "Raijin",
       "pantheon": "japanese",
       "age": "heroic",
       "mythUnits": [
-        "jp_oni"
+        "jp_raiju"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "fujin": {
       "name": "Fūjin",
       "pantheon": "japanese",
       "age": "heroic",
       "mythUnits": [
-        "jp_kamaitachi"
+        "jp_oni"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "okuninushi": {
       "name": "Ōkuninushi",
       "pantheon": "japanese",
       "age": "mythic",
       "mythUnits": [
-        "jp_umibozu"
+        "jp_onmoraki"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "watatsumi": {
       "name": "Watatsumi",
@@ -2284,41 +2408,44 @@
       "name": "Takemikazuchi",
       "pantheon": "japanese",
       "age": "mythic",
-      "mythUnits": [],
-      "confidence": "low"
+      "mythUnits": [
+        "jp_asura"
+      ],
+      "confidence": "high"
     },
     "patecatl": {
       "name": "Patecatl",
       "pantheon": "aztec",
       "age": "classical",
       "mythUnits": [
-        "az_axolotl"
+        "az_centzon_totochtin"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "malinalxochitl": {
       "name": "Malinalxochitl",
       "pantheon": "aztec",
       "age": "classical",
-      "mythUnits": [],
-      "confidence": "low",
-      "_note": "Myth unit not yet confirmed by a reliable source."
+      "mythUnits": [
+        "az_maquizcoatl"
+      ],
+      "confidence": "high"
     },
     "huehuecoyotl": {
       "name": "Huehuecóyotl",
       "pantheon": "aztec",
       "age": "classical",
       "mythUnits": [
-        "az_ahuizotl"
+        "az_chaneque"
       ],
-      "confidence": "low"
+      "confidence": "high"
     },
     "coatlicue": {
       "name": "Coatlicue",
       "pantheon": "aztec",
       "age": "heroic",
       "mythUnits": [
-        "az_quinametzin"
+        "az_ayotochtli"
       ],
       "confidence": "high"
     },
@@ -2336,7 +2463,7 @@
       "pantheon": "aztec",
       "age": "heroic",
       "mythUnits": [
-        "az_centzon_totochtin"
+        "az_tzitzimitl"
       ],
       "confidence": "low"
     },
@@ -2344,7 +2471,9 @@
       "name": "Tlaloc",
       "pantheon": "aztec",
       "age": "mythic",
-      "mythUnits": [],
+      "mythUnits": [
+        "az_ahuizotl"
+      ],
       "confidence": "low"
     },
     "mictlantecuhtli": {
@@ -2352,7 +2481,7 @@
       "pantheon": "aztec",
       "age": "mythic",
       "mythUnits": [
-        "az_tzitzimitl"
+        "az_tunkuluchu"
       ],
       "confidence": "high"
     },
@@ -2689,5 +2818,81 @@
         "mictlantecuhtli"
       ]
     }
+  },
+  "godMythUnits": {
+    "_comment": "Myth units one major god trains at a building, whatever minor gods it picks. Keyed by major god id. building is shown in the app as \"via <building>\". confidence as for minor gods.",
+    "demeter": [
+      {
+        "unit": "gr_harpy",
+        "building": "Temple",
+        "confidence": "high"
+      }
+    ]
+  },
+  "pantheonMythUnits": {
+    "_comment": "Myth units EVERY major god of a pantheon can train at a building, whatever minor gods it picks. Naval (Dock) myth units are not tied to minor gods in Retold; the Atlantean Servant is the one exception and stays with Oceanus. Keyed by pantheon id. building is shown in the app as \"via <building>\". Every entry rests on the wiki alone, hence confidence:'low' (official notes label naval myth units by Age only).",
+    "greek": [
+      {
+        "unit": "gr_scylla",
+        "building": "Dock",
+        "confidence": "low"
+      },
+      {
+        "unit": "gr_carcinos",
+        "building": "Dock",
+        "confidence": "low"
+      }
+    ],
+    "egyptian": [
+      {
+        "unit": "eg_leviathan",
+        "building": "Dock",
+        "confidence": "low"
+      }
+    ],
+    "norse": [
+      {
+        "unit": "no_kraken",
+        "building": "Dock",
+        "confidence": "low"
+      },
+      {
+        "unit": "no_jormun_elver",
+        "building": "Dock",
+        "confidence": "low"
+      }
+    ],
+    "atlantean": [
+      {
+        "unit": "at_nereid",
+        "building": "Dock",
+        "confidence": "low"
+      },
+      {
+        "unit": "at_man_o_war",
+        "building": "Dock",
+        "confidence": "low"
+      }
+    ],
+    "chinese": [],
+    "japanese": [
+      {
+        "unit": "jp_umibozu",
+        "building": "Dock",
+        "confidence": "low"
+      }
+    ],
+    "aztec": [
+      {
+        "unit": "az_quinametzin",
+        "building": "Great Temple",
+        "confidence": "low"
+      },
+      {
+        "unit": "az_axolotl",
+        "building": "Dock",
+        "confidence": "low"
+      }
+    ]
   }
 }

@@ -1,6 +1,30 @@
+# Dependencies and build output
 node_modules/
 dist/
 src-tauri/target/
+coverage/
+*.tsbuildinfo
+
+# Scratch space (winget manifest drafts and the like)
 tmp/
 *.log
+
+# Secrets and signing material: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.key
+
+# Per-machine editor, assistant and OS files
+.vscode/
+.idea/
+.claude/settings.local.json
 .DS_Store
+Thumbs.db
+desktop.ini
+
+# Seafile conflict copies: the file name carries the account's email address
+*SFConflict*

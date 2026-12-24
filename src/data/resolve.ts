@@ -10,31 +10,43 @@
  *
  *  1. Enemy threats  = pantheonThreats[opponent.pantheon] + godSpecificThreats[opponent],
  *                      ordered by priority.
- *  2. Enemy myth     = union of minorGods[m].mythUnits for every m in
- *                      godMinorChoices[opponent] across all three Ages; each
- *                      shown as "possible".
- *  3. Counter        = for a threat of category C, build counterPlan[C].roles
- *                      resolved through pantheons[player.pantheon].roster.
+ *  2. Enemy myth     = minorGods[m].mythUnits for every m in
+ *                      godMinorChoices[opponent] across all three Ages, then
+ *                      godMythUnits[opponent], then
+ *                      pantheonMythUnits[opponent.pantheon]; de-duplicated,
+ *                      each shown as "possible".
+ *  3. Counter        = for a threat of category C, the roles of the threat's
+ *                      own counterPlan (if it carries one) or else of
+ *                      counterPlan[C], resolved through
+ *                      pantheons[player.pantheon].roster.
  *                      The enemy myth group always resolves to the player's hero.
  *  4. Override       = counterOverrides[player][threatUnit] replaces step 3.
  *
- * Role fallback: when counterPlan lists a role the player's pantheon lacks,
- * that role is skipped and the next role in the list is used instead (see
- * `_rosterNotes._appNote` in the dataset — e.g. the Chinese roster has no
- * counterInfantry, so anti-infantry duty falls through to the ranged unit).
+ * Two things make step 3 skip a role and move on to the next one in the list:
+ *
+ *  - Role fallback: the player's pantheon has no unit for that role (e.g. the
+ *    Norse roster has no `ranged`).
+ *  - Specialty filter: the role's unit belongs to the category the threat is
+ *    built to kill. A Hypaspist kills infantry, so no infantry unit is ever
+ *    recommended against it while the roster has an alternative. If every
+ *    role is filtered out, the roles are resolved again without the filter so
+ *    there is always an answer.
  */
 
 import type {
   Age,
+  BuildingMythUnit,
   CategoryId,
   Confidence,
   CounterData,
+  CounterSpecialty,
   GodId,
   GodWithId,
   MinorGodId,
   Pantheon,
   RosterRole,
   ThreatEntry,
+  Unit,
   UnitId,
   UnitWithId,
 } from './schema';
@@ -46,7 +58,10 @@ import { counterData } from './counterData';
 export interface ResolvedCounter {
   /** Counter units in preference order. The first is the primary pick. */
   units: UnitWithId[];
-  /** Plain-language tip from counterPlan. */
+  /**
+   * Plain-language tip: the counter plan's note, followed by the specialty
+   * caveat when the threat's specialty shaped the recommendation.
+   */
   note: string;
   /** True when a counterOverrides entry replaced the computed plan. */
   isOverride: boolean;
@@ -61,19 +76,33 @@ export interface ResolvedThreat {
   counter: ResolvedCounter;
 }
 
-/** A minor god that makes a given myth unit possible for the opponent. */
-export interface MythVia {
-  id: MinorGodId;
-  name: string;
-  age: Age;
-}
+/**
+ * Where a possible enemy myth unit comes from. `name` is what the UI prints
+ * after "via": the minor god's name, or the building's name for a myth unit
+ * that is not tied to a minor god.
+ */
+export type MythVia =
+  | {
+      kind: 'minorGod';
+      /** The minor god's name. */
+      name: string;
+      id: MinorGodId;
+      age: Age;
+    }
+  | {
+      kind: 'building';
+      /** The building's name, e.g. "Dock". */
+      name: string;
+      /** Whether one major god or the whole pantheon trains it there. */
+      scope: 'god' | 'pantheon';
+    };
 
 /** One possible enemy myth unit. Always "possible" — minor gods are untracked. */
 export interface ResolvedMythUnit {
   unit: UnitWithId;
-  /** Every minor god (across all Ages) that grants this unit. */
+  /** Every source of this unit: minor gods first, then buildings. */
   via: MythVia[];
-  /** "low" if any contributing attribution is low-confidence research. */
+  /** "high" if any contributing attribution is high-confidence research. */
   confidence: Confidence;
 }
 
@@ -116,24 +145,47 @@ export function getUnit(unitId: UnitId, data: CounterData = counterData): UnitWi
 }
 
 /**
+ * A unit's specialty, read from its `counterRole`: what it is built to kill,
+ * and the caveat to show. Undefined for a unit with no specialty.
+ */
+function specialtyOf(unit: Unit, data: CounterData): CounterSpecialty | undefined {
+  return data.counterSpecialties[unit.counterRole];
+}
+
+/**
+ * The category a unit is built to kill — `counterInfantry` -> infantry,
+ * `counterRanged` -> ranged, `counterCavalry` -> cavalry — or null when its
+ * `counterRole` gives it no specialty.
+ */
+export function unitSpecialty(
+  unitId: UnitId,
+  data: CounterData = counterData,
+): CategoryId | null {
+  return specialtyOf(getUnit(unitId, data), data)?.strongAgainst ?? null;
+}
+
+/**
  * Resolve a counterPlan role list against a pantheon roster: each role becomes
  * the roster's unit for that role. Roles the pantheon lacks are skipped (role
- * fallback), and a unit reached by more than one role is kept once. Shared by
- * threat-counter and myth-counter resolution.
+ * fallback), and a unit reached by more than one role is kept once. When
+ * `avoid` is given, a role whose unit is of that category is skipped too (the
+ * specialty filter). Shared by threat-counter and myth-counter resolution.
  */
 function resolveRoles(
   roles: RosterRole[],
   roster: Pantheon['roster'],
   data: CounterData,
+  avoid?: CategoryId,
 ): UnitWithId[] {
   const seen = new Set<UnitId>();
   const units: UnitWithId[] = [];
   for (const role of roles) {
     const unitId = roster[role];
-    if (unitId && !seen.has(unitId)) {
-      seen.add(unitId);
-      units.push(getUnit(unitId, data));
-    }
+    if (!unitId || seen.has(unitId)) continue;
+    const unit = getUnit(unitId, data);
+    if (unit.category === avoid) continue;
+    seen.add(unitId);
+    units.push(unit);
   }
   return units;
 }
@@ -151,7 +203,8 @@ export function resolveCounter(
 ): ResolvedCounter {
   const player = getGod(playerGodId, data);
   const threat = getUnit(threatUnitId, data);
-  const plan = data.counterPlan[threat.category];
+  // A unit's own counterPlan replaces the plan of its category.
+  const plan = threat.counterPlan ?? data.counterPlan[threat.category];
   if (!plan) throw new Error(`No counterPlan for category "${threat.category}"`);
 
   // Step 4: a player-god-specific override replaces the computed plan.
@@ -167,6 +220,17 @@ export function resolveCounter(
   // Step 3: resolve each planned role through the player's roster.
   const roster = data.pantheons[player.pantheon]?.roster;
   if (!roster) throw new Error(`No roster for pantheon "${player.pantheon}"`);
+
+  // Specialty filter: never answer a threat with the kind of unit it is built
+  // to kill, as long as the roster has something else.
+  const specialty = specialtyOf(threat, data);
+  if (specialty) {
+    const units = resolveRoles(plan.roles, roster, data, specialty.strongAgainst);
+    if (units.length > 0) {
+      return { units, note: `${plan.note} ${specialty.note}`, isOverride: false };
+    }
+    // Nothing survives the filter: fall through to the unfiltered list.
+  }
 
   return { units: resolveRoles(plan.roles, roster, data), note: plan.note, isOverride: false };
 }
@@ -257,51 +321,64 @@ export function threatUnits(
 }
 
 /**
- * Resolve the opponent's possible myth units (step 2): the union of myth units
- * granted by every minor god the opponent can choose, across all three Ages.
- * A unit reachable through more than one minor god is listed once, with every
- * granting minor god recorded in `via`. Returned in classical -> heroic ->
- * mythic discovery order.
+ * Resolve the opponent's possible myth units (step 2), in this order:
+ *
+ *  1. the myth units granted by every minor god the opponent can choose, in
+ *     classical -> heroic -> mythic order;
+ *  2. the myth units the opponent god itself trains at a building;
+ *  3. the myth units every god of the opponent's pantheon trains at a building.
+ *
+ * A unit reachable through more than one source is listed once, at its first
+ * position, with every source recorded in `via`.
  */
 export function resolveMythUnits(
   opponentGodId: GodId,
   data: CounterData = counterData,
 ): ResolvedMythUnit[] {
-  getGod(opponentGodId, data); // validate the id
+  const opponent = getGod(opponentGodId, data);
   const choices = data.godMinorChoices[opponentGodId];
   if (!choices) throw new Error(`No minor-god choices for god "${opponentGodId}"`);
+
+  const byUnit = new Map<UnitId, ResolvedMythUnit>();
+  const add = (unitId: UnitId, via: MythVia, confidence: Confidence): void => {
+    const existing = byUnit.get(unitId);
+    if (existing) {
+      existing.via.push(via);
+      // Confidence is "high" if any contributing attribution is high.
+      if (confidence === 'high') existing.confidence = 'high';
+    } else {
+      byUnit.set(unitId, { unit: getUnit(unitId, data), via: [via], confidence });
+    }
+  };
 
   const minorGodIds: MinorGodId[] = [
     ...choices.classical,
     ...choices.heroic,
     ...choices.mythic,
   ];
-
-  const byUnit = new Map<UnitId, ResolvedMythUnit>();
   for (const minorGodId of minorGodIds) {
     const minorGod = data.minorGods[minorGodId];
     if (!minorGod) throw new Error(`Unknown minor god id: "${minorGodId}"`);
 
     for (const unitId of minorGod.mythUnits) {
-      const via: MythVia = {
-        id: minorGodId,
-        name: minorGod.name,
-        age: minorGod.age,
-      };
-      const existing = byUnit.get(unitId);
-      if (existing) {
-        existing.via.push(via);
-        // Confidence is "high" if any contributing attribution is high.
-        if (minorGod.confidence === 'high') existing.confidence = 'high';
-      } else {
-        byUnit.set(unitId, {
-          unit: getUnit(unitId, data),
-          via: [via],
-          confidence: minorGod.confidence,
-        });
-      }
+      add(
+        unitId,
+        { kind: 'minorGod', name: minorGod.name, id: minorGodId, age: minorGod.age },
+        minorGod.confidence,
+      );
     }
   }
+
+  const addBuildingUnits = (
+    entries: BuildingMythUnit[] | undefined,
+    scope: 'god' | 'pantheon',
+  ): void => {
+    for (const entry of entries ?? []) {
+      add(entry.unit, { kind: 'building', name: entry.building, scope }, entry.confidence);
+    }
+  };
+  addBuildingUnits(data.godMythUnits[opponentGodId], 'god');
+  addBuildingUnits(data.pantheonMythUnits[opponent.pantheon], 'pantheon');
 
   return [...byUnit.values()];
 }

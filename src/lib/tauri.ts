@@ -1,30 +1,68 @@
 /**
  * Thin bridge to the Tauri backend.
  *
- * Window behaviour is the one job kept in Rust (always-on-top is set in
- * tauri.conf.json; footprint resizing is the `set_window_mode` command). Every
- * call here degrades to a no-op when the app runs outside Tauri — e.g. `vite
- * dev` in a plain browser — so the same frontend can be previewed on the web
- * and later ported there.
+ * Window behaviour is the one job kept in Rust: always-on-top is set in
+ * tauri.conf.json, and the `set_window_mode` command sizes, scales and places
+ * the window for a footprint. Every call here degrades to a no-op when the app
+ * runs outside Tauri — e.g. `vite dev` in a plain browser — so the same
+ * frontend can be previewed on the web and later ported there.
  */
 
 import { invoke } from '@tauri-apps/api/core';
+import type { SizeSetting } from '../data/schema';
 
 /** The four window footprints. `setup` is the pre-match picker; the other
  *  three are the in-match footprint ladder from the requirements. */
 export type WindowMode = 'setup' | 'collapsed' | 'default' | 'expanded';
 
+/** The UI size in effect, as reported by the backend. */
+export interface WindowInfo {
+  /** The size actually applied, in percent (100–200). */
+  scalePercent: number;
+  /** What Auto picks on the monitor the window is on, in percent. */
+  autoPercent: number;
+}
+
 /** True when running inside the Tauri webview (vs. a plain browser). */
 export const isTauri: boolean =
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-/** Resize the OS window to the given footprint. No-op outside Tauri. */
-export async function setWindowMode(mode: WindowMode): Promise<void> {
-  if (!isTauri) return;
+/**
+ * Show a footprint at the user's size setting: the backend sets the webview
+ * zoom, resizes the window to footprint x scale, moves it to the position
+ * remembered for that footprint, and keeps it inside the monitor's work area.
+ * The first call after launch also makes the (initially hidden) window
+ * visible. Resolves to the size in effect, or null outside Tauri or on error.
+ */
+export async function setWindowMode(
+  mode: WindowMode,
+  size: SizeSetting,
+): Promise<WindowInfo | null> {
+  if (!isTauri) return null;
   try {
-    await invoke('set_window_mode', { mode });
+    return await invoke<WindowInfo>('set_window_mode', {
+      mode,
+      sizePercent: size === 'auto' ? null : size,
+    });
   } catch (err) {
-    console.error(`set_window_mode(${mode}) failed:`, err);
+    console.error(`set_window_mode(${mode}, ${size}) failed:`, err);
+    return null;
+  }
+}
+
+/**
+ * Be told when the size in effect changes without the frontend asking — the
+ * user dragged the window to a monitor where Auto picks a different size.
+ * Returns a function that stops listening. No-op outside Tauri.
+ */
+export async function onWindowInfo(handler: (info: WindowInfo) => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    return await listen<WindowInfo>('window-info', (event) => handler(event.payload));
+  } catch (err) {
+    console.error('listening for window-info failed:', err);
+    return () => {};
   }
 }
 

@@ -13,7 +13,7 @@ import { GodPortrait } from '../components/GodPortrait';
 import { counterData } from '../data/counterData';
 import { threatUnits } from '../data/resolve';
 import type { GodId, UnitId } from '../data/schema';
-import { IconDown, IconUp } from '../shell/icons';
+import { Icon } from '../shell/icons';
 import { WinButton } from '../shell/WinButton';
 import { WinTitlebar } from '../shell/WinTitlebar';
 
@@ -76,11 +76,11 @@ export function CustomizeView({
 
   return (
     <div className="win">
-      <WinTitlebar title="AOM Counters · Customize" onClose={onClose} />
+      <WinTitlebar title="AoM Counters · Customize" onClose={onClose} />
 
       <div className="sub-header">
         <GodPortrait god={opponent} size={40} role="opponent" />
-        <div style={{ minWidth: 0 }}>
+        <div className="sub-heading">
           <div className="sub-eyebrow">Threat priority</div>
           <div className="sub-title">{opponent.name}</div>
         </div>
@@ -94,7 +94,6 @@ export function CustomizeView({
         <button
           type="button"
           className="btn ghost"
-          style={{ alignSelf: 'flex-start' }}
           disabled={isDefault}
           onClick={() => setOrder([...defaultOrder])}
         >
@@ -102,37 +101,34 @@ export function CustomizeView({
         </button>
       </div>
 
-      <div className="scroll" style={{ flex: 1 }}>
+      <div className="scroll unit-list">
         {order.map((id, index) => {
           const unit = unitById.get(id);
           if (!unit) return null;
           return (
             <div className="unit-row" key={id}>
-              <div className={`unit-tile cat-${unit.category}`}>
-                <span className="cat-edge" />
+              <div className={`tile cat-${unit.category}`}>
+                <span className="edge" />
                 <UnitImage unit={unit} silhouetteSize={20} />
               </div>
               <div className="unit-meta">
                 <div className="unit-name">{unit.name}</div>
-                <div className={`unit-sub cat-${unit.category}`}>
-                  <span className="dot" />
-                  {unit.category.toUpperCase()}
-                </div>
+                <div className={`unit-sub cat-${unit.category}`}>{unit.category}</div>
               </div>
               <div className="reorder">
                 <WinButton
-                  title="Move up"
+                  title={`Move ${unit.name} up`}
                   onClick={() => move(index, -1)}
                   disabled={index === 0}
                 >
-                  {IconUp}
+                  <Icon name="up" size={12} />
                 </WinButton>
                 <WinButton
-                  title="Move down"
+                  title={`Move ${unit.name} down`}
                   onClick={() => move(index, 1)}
                   disabled={index === order.length - 1}
                 >
-                  {IconDown}
+                  <Icon name="down" size={12} />
                 </WinButton>
               </div>
             </div>
@@ -144,7 +140,7 @@ export function CustomizeView({
         <button type="button" className="btn ghost" onClick={onClose}>
           Cancel
         </button>
-        <div style={{ flex: 1 }} />
+        <div className="spacer" />
         <button
           type="button"
           className="btn primary"

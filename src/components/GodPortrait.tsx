@@ -1,6 +1,7 @@
 /**
  * A circular god portrait slot (`.god-portrait`). Used by the setup picker —
- * in the vs-strip (32px, role-ringed) and the pantheon grid (40px, plain).
+ * in the vs-strip (36px) and the pantheon grid (44px) — and by the customizer
+ * header (40px, ringed in the opponent colour).
  */
 
 import { GodImage } from './imageSlots';
@@ -8,26 +9,15 @@ import { GodImage } from './imageSlots';
 interface GodPortraitProps {
   god: { portrait: string } | null;
   size: number;
-  /** Rings the portrait cyan (player) or orange (opponent) when a god is set. */
+  /** Rings the portrait in the player or opponent colour when a god is set. */
   role?: 'player' | 'opponent';
 }
 
 export function GodPortrait({ god, size, role }: GodPortraitProps) {
-  const ring =
-    role === 'player'
-      ? 'var(--select)'
-      : role === 'opponent'
-        ? 'var(--threat)'
-        : 'var(--line)';
   return (
     <div
-      className="god-portrait"
-      style={{
-        width: size,
-        height: size,
-        borderColor: god ? ring : undefined,
-        boxShadow: god && role ? `0 0 0 1px ${ring} inset` : undefined,
-      }}
+      className={`god-portrait ${god && role ? role : ''}`}
+      style={{ width: size, height: size }}
     >
       <GodImage god={god} silhouetteSize={Math.round(size * 0.55)} />
     </div>

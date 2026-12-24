@@ -55,16 +55,16 @@ export function AboutView({
 
   return (
     <div className="win">
-      <WinTitlebar title="AOM Counters · About" onClose={onClose} />
+      <WinTitlebar title="AoM Counters · About" onClose={onClose} />
 
-      <div className="scroll about" style={{ flex: 1 }}>
+      <div className="scroll about">
         <div className="about-mark">AoM Counters</div>
         <div className="about-ver">Version {version}</div>
 
         {updateInfo && (
           <div className="about-update">
             <div className="about-update-hd">
-              <span className="about-update-dot" />
+              <span className="about-update-dot" aria-hidden="true" />
               Update available — v{updateInfo.latest}
             </div>
             {updating ? (
@@ -143,7 +143,7 @@ export function AboutView({
       </div>
 
       <div className="sub-footer">
-        <div style={{ flex: 1 }} />
+        <div className="spacer" />
         <button type="button" className="btn primary" onClick={onClose}>
           Back
         </button>
